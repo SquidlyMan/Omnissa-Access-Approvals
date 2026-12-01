@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.1] - 2026-12-01
+
+A maintenance release. The application behaves as before and there is nothing
+to do on upgrade. The suite is 523 tests (none new).
+
+### Changed
+
+- **swagger-ui 5.36.0** (was 5.35.1), with `springdoc.swagger-ui.version` moved
+  to match. springdoc 3.2.1 ships 5.35.1, so the pin now runs ahead of it.
+- **Maven wrapper 3.10.2** (was 3.10.1). Build only.
+- The CodeQL workflow uses `github/codeql-action` 4.39.4 (was 4.39.3). CI only.
+
 ## [1.25.0] - 2026-11-21
 
 A platform release: every dependency moves to its newest version. The
