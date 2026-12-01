@@ -92,7 +92,7 @@ if changed:
 PY
 
 DOCS=("${@:-}")
-[ -z "${DOCS[0]}" ] && DOCS=(blog-post blog-update blog-update-correction documentation release-notes feature-summary)
+[ -z "${DOCS[0]}" ] && DOCS=(blog-post blog-update blog-update-correction blog-update-1.25.1 documentation release-notes feature-summary)
 
 for doc in "${DOCS[@]}"; do
   [ "$doc" = "brief" ] && continue
@@ -356,8 +356,8 @@ fi
 
 # The slide decks carry the same messaging as these documents, so a docs build is
 # the natural moment to notice they have fallen behind. Advisory only, and
-# deliberately so: the decks are hand-built in PowerPoint, their design cannot be
-# regenerated, and nothing here should rewrite them. `|| true` keeps a drifted
+# deliberately so: the decks come from their own generators outside the
+# repository, and nothing here should rewrite them. `|| true` keeps a drifted
 # deck from failing a documents build it has no bearing on.
 echo "==> slide decks"
 ./check-slides.py || true

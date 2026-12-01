@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Documentation
+
+- **The December community update is in the repository** as
+  `docs/publish/blog-update-1.25.1.md`, built by `build.sh` with the other
+  documents. It covers 1.23.5 to 1.25.1 and carries the two corrections to the
+  October update.
+- **The deck check no longer flags the 1-pager for naming shipped features.**
+  `check-slides.py` warned when a deck mentioned an item from the release
+  notes' "Recently shipped" list without the word "shipped". That guards a
+  roadmap, and the 1-pager has none, so the check now runs only on a deck that
+  talks about future work. The formatting baseline is re-recorded for the
+  1.25.1 decks, and the script and `build.sh` no longer say the decks are
+  edited by hand: both are generated.
+
 ## [1.25.1] - 2026-12-01
 
 A maintenance release. The application behaves as before and there is nothing
