@@ -257,7 +257,7 @@ export default function QueuePage() {
                   <thead>
                     <tr className="border-b border-gray-100 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
                       <th className="px-5 py-3">Time</th>
-                      <th className="px-5 py-3">Admin</th>
+                      <th className="px-5 py-3">Actor</th>
                       <th className="px-5 py-3">Action</th>
                       <th className="px-5 py-3">Application</th>
                       <th className="px-5 py-3">Requested for</th>

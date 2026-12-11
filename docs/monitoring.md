@@ -28,9 +28,9 @@ $ curl https://approvals.example.com/api/health/deps
 
 `/actuator/health` deliberately reports nothing about Omnissa Access, the
 scheduler or notifications. It is consumed by the Docker health check,
-`deploy.sh`, CasaOS's app-tile probe and the UAG health monitor — and **CasaOS
-recreates the container when that probe fails**, while the UAG de-pools the
-backend.
+`deploy.sh`, the host updater and the UAG health monitor. If it failed, the
+updater would roll back a good release and the UAG would take the backend out
+of rotation.
 
 If a tenant outage turned that endpoint red, a perfectly healthy service would
 be restarted and taken out of rotation because of someone else's problem. So
@@ -60,7 +60,7 @@ specific lives behind a session at `/api/health/dependencies`.
 | Component | `DEGRADED` when | Why it matters |
 |---|---|---|
 | `omnissaAccess` | The tenant is configured but a `client_credentials` token fetch fails | Decisions cannot be delivered; requests will queue |
-| `scheduler` | A JIT sweep has not completed for ~5 min (they run every minute), or the hourly rule sweep for ~3 h | **Time-bound access silently never expires** |
+| `scheduler` | A JIT sweep has not completed for ~5 min (they run every minute), the hourly rule sweep for ~3 h, or the escalation sweep for ~20 min (it runs every 5 min) | **Time-bound access silently never expires**; overdue requests stop escalating |
 | `approvalDrift` | Omnissa Access holds approval requests this queue has no pending record of | Those requesters wait forever; the app never provisions |
 | `notifications` | Three consecutive webhook delivery failures | Approvers stop being told about new requests |
 
@@ -71,9 +71,11 @@ fault.
 
 ### The scheduler check earns its place
 
-Every `@Scheduled` job in the tool shares Spring's default **single-threaded**
-scheduler. If one wedges, the rest stop with it — and the JIT sweeps are what
-revoke expired time-bound grants.
+The JIT sweeps and the hourly rule sweep share Spring's default
+**single-threaded** scheduler. If one wedges, the rest on that thread stop with
+it, and the JIT sweeps are what revoke expired time-bound grants. Escalation
+has run on a pool of its own since 1.21.0, and the update check has one too,
+so a slow tenant or registry cannot hold the JIT sweeps up.
 
 When that happens there is **no other symptom**: the container is up, the UI
 works, the queue responds, Omnissa Access is reachable, and every other check is
@@ -164,7 +166,7 @@ pass through the edge service's proxy pattern**, so `/actuator/health` does
 
 Only add it to the pattern if you want external clients to reach liveness
 through the UAG. If you do, whitelist the exact path — **not** `/actuator(/.*)?`.
-Only `health` is exposed today (`management.endpoints.web.exposure.include=health`),
+Only `health` and `info` are exposed today (`management.endpoints.web.exposure.include=health,info`),
 but a broad pattern would silently publish anything enabled later, and other
 actuator endpoints expose configuration and heap contents.
 

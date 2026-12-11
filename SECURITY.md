@@ -30,14 +30,18 @@ maintainer availability. Coordinated disclosure is appreciated.
 ## Scope Notes
 
 The application is an admin-facing web UI plus a small public callout API.
-The **only intentionally unauthenticated endpoints** are:
+The **only endpoints served without a session** are:
 
-- `POST /api/approvals/new` and `OPTIONS /api/approvals/new` — the Omnissa
-  Access callout endpoint. It is per-IP rate-limited (HTTP 429 on excess) and
-  can additionally require HTTP Basic auth (see hardening below), and a body
-  over 256 KB is refused with 413 before it is read. When Basic auth is on,
-  the `OPTIONS` probe is challenged like the POST (since 1.19.9;
-  `OMNISSA_API_CHALLENGE_OPTIONS=false` restores the exemption); only the rate
+- `POST /api/approvals/new` and `OPTIONS /api/approvals/new`, the Omnissa
+  Access callout endpoint. It uses HTTP Basic auth instead of a session. Once
+  a tenant is configured, Basic auth is required. Since 1.19.5 the application
+  refuses to start without `OMNISSA_API_USERNAME` set, unless
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` is set. Before a tenant is
+  configured nothing is demanded, because there is no entitlement to reach.
+  The endpoint is per-IP rate-limited, with HTTP 429 on excess. A body over
+  256 KB is refused with 413 before it is read. The `OPTIONS` probe is
+  challenged like the POST by default, since 1.19.9.
+  `OMNISSA_API_CHALLENGE_OPTIONS=false` restores the exemption. Only the rate
   limiter leaves the probe alone.
 - `/actuator/health` — liveness probe.
 - `/actuator/info` — the build version, which the host-side updater reads to
@@ -71,8 +75,8 @@ matched against the OIDC `group_ids` claim):
 
 | Role | Permitted |
 |---|---|
-| `ROLE_ADMIN` | Users, auto-approval rule writes, tenant config, log bundle, request deletion, remote purge — plus everything below |
-| `ROLE_APPROVER` | Decisions: approve, reject, revoke, revoke-and-block, allow re-request, pull |
+| `ROLE_ADMIN` | Users, auto-approval rule and approval chain writes, tenant config, log bundle, update approvals, request deletion, remote purge — plus everything below |
+| `ROLE_APPROVER` | Decisions: approve, reject, revoke, revoke-and-block, allow re-request, pull. Ownership: claim, assign, release, escalate |
 | `ROLE_VIEWER` | Read-only *on screen*: queue, catalog, statistics, rules, audit. No CSV export |
 | `ROLE_AUDITOR` | Audit trail only, including its CSV export — no live queue, no decisions |
 
@@ -172,9 +176,15 @@ with no rate limiting of any kind.
 
 ## Hardening Options
 
-- `OMNISSA_API_USERNAME` / `OMNISSA_API_PASSWORD` — require HTTP Basic auth
-  on the callout endpoint (set the same credentials in the Omnissa Access
-  approvals settings).
+- `OMNISSA_API_USERNAME` / `OMNISSA_API_PASSWORD` — the HTTP Basic pair for
+  the callout endpoint. Required once a tenant is named, in
+  `OMNISSA_BOOTSTRAP_URL` or saved through `/api/config/server`.
+  Enter the same pair under **Settings > Approvals** in Omnissa Access, then
+  save there. Use a long random password. One under 16 characters is reported
+  as weak in the log at startup and every hour.
+- `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` accepts anonymous callouts on a
+  tenant-configured install. Set it only when nothing untrusted can reach the
+  endpoint. A warning is logged every hour while it is set.
 - `OMNISSA_API_RATE_LIMIT` — per-IP requests/minute limit on the callout
   endpoint (default 60; `0` disables).
 - `OMNISSA_AUTH_LOCAL_LOGIN_DISABLED=true` — disable local
@@ -196,19 +206,23 @@ with no rate limiting of any kind.
   be internet-reachable.** Chat approvals add no inbound endpoint at all — both
   Slack and Teams use deep links, so only the approver's browser reaches the
   tool. See [docs/deployment.md](docs/deployment.md).
+- The container runs as an unprivileged user, uid 10001, since 1.24.0. A flaw
+  in the application does not hand over root inside the container. The
+  compose files also drop all capabilities and set `no-new-privileges`.
 
 ### Privileged operations
 
 Some admin actions change entitlements in your Omnissa Access tenant, not just
-local state — a permanent decline, *Revoke and block*, and *Allow re-request*
+local state — a permanent decline, *Revoke*, *Revoke and block*, and *Allow re-request*
 add or remove a per-user exclusion on the app. They require an authenticated
 session with the Approver or Admin role, are confirmation-gated in the UI, and
 are recorded in the audit trail with the acting identity. See
 [docs/access-lifecycle.md](docs/access-lifecycle.md).
 
-**Backup archives contain secrets** (OAuth client secrets, the chat webhook
-URL, SMTP credentials). They are written `0600` inside a `0700` directory;
-treat a copy of one as equivalent to the env file.
+**Backup archives contain secrets**: OAuth client secrets, the callout
+Basic auth password, the chat webhook URL and SMTP credentials. They are
+written `0600` inside a `0700` directory; treat a copy of one as equivalent to
+the env file.
 
 **No endpoint returns a stored secret.** The tenant service-client secret is
 accepted on `POST`/`PUT /api/config/server` and never written back out (since

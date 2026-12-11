@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ClientIpTest {
 
-    private static final String PEER = "10.88.88.1";
+    private static final String PEER = "192.168.1.1";
 
     /** A request as it arrives at the filter, before anything rewrites it. */
     private MockHttpServletRequest arriving(String forwardedFor) {

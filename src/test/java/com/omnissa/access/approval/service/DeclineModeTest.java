@@ -40,7 +40,7 @@ class DeclineModeTest {
     @BeforeEach
     void setUp() {
         request = new CalloutRequest(CalloutOperation.activation, "req-1", "app-uuid",
-                "I Am Showcase", "751802", null, null, null, null, null, null);
+                "I Am Showcase", "100234", null, null, null, null, null, null);
         request.setState("rejected");
         when(repository.findByRequestId("req-1")).thenReturn(request);
         ReflectionTestUtils.setField(service, "entitlementsInterface", entitlements);

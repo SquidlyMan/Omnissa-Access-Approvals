@@ -154,10 +154,11 @@ is given in brackets.
   after 3 days", to the chat channel *and* the approvers themselves, scoped by
   the rule's own application pattern and group. Unactioned claims auto-release,
   because an abandoned claim reads as "handled" to everyone else [1.21.0]
-- **Escalation runs on its own thread pool** — the only job that does. It is
+- **Escalation runs on its own thread pool**, the first job to get one. It is
   the first needing answer-bearing network calls *and* a synchronous result,
   and on the shared thread a slow tenant would stall JIT expiry, which fails
-  silently [1.21.0]
+  silently [1.21.0]. The update check followed it onto a pool of its own
+  [1.22.0]
 - **Multi-stage approval chains** — a chain requires sequential approval by
   different stages, matched by application-name pattern and/or Access group,
   instead of any one approver deciding a request outright. A stage requires

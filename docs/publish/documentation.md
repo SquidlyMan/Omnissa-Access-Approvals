@@ -43,8 +43,9 @@ monitoring and operational tooling.
 
 ### 1.1 Architecture at a Glance
 
-- **Backend:** Spring Boot (Java 17) with an embedded H2 file database — no
-  external database required.
+- **Backend:** Spring Boot 4.2 with an embedded H2 file database. No
+  external database is required. The code targets Java 17. The container runs
+  on the Eclipse Temurin 25 JRE.
 - **Frontend:** React + TypeScript single-page app (Vite, Tailwind), served by
   the same container, fully responsive on phones.
 - **Packaging:** a single Docker image published to GitHub Container Registry on
@@ -167,10 +168,10 @@ second user directory to maintain.
 
 | Role | Permitted |
 |---|---|
-| **Admin** | Users, auto-approval rule changes, tenant configuration, log bundle, request deletion — plus everything below |
-| **Approver** | Decide requests: approve, reject, revoke, revoke-and-block, allow re-request |
-| **Viewer** | Read the queue, request details, statistics, rules and the audit trail |
-| **Auditor** | The audit trail and its CSV export only — no live queue, no decisions |
+| **Admin** | Users, auto-approval rule and approval chain changes, tenant configuration, update approval, log bundle, request deletion. Plus everything below |
+| **Approver** | Decide requests: approve, reject, revoke, revoke-and-block, allow re-request. Claim, assign, release and escalate requests, pull from Access, export the request table |
+| **Viewer** | Read the queue, request details, statistics, rules, chains and the audit trail |
+| **Auditor** | The audit trail and both CSV exports. No live queue, no decisions |
 
 Configure with `OMNISSA_ROLE_MAP` as comma-separated `<groupId>:<ROLE>` pairs.
 Sign in and open `/api/auth/claims` to read your tenant's group ids paired with
@@ -213,7 +214,7 @@ is stored on the event rather than looked up through the request, because an
 administrator can delete a request record while its audit history remains —
 without it, the subject of every entry would become unrecoverable.
 
-Human decisions carry the deciding administrator's identity; rule decisions carry
+Human decisions carry the identity of the Admin or Approver who decided; rule decisions carry
 the rule number. Every audit entry is also written to the application log with an
 `AUDIT` prefix, so the same events flow into the downloadable log bundle and any
 configured syslog destination.
@@ -268,8 +269,7 @@ the usual case — expires every one of them.*
 
 ### 2.7 Approval Chains
 
-The Chains page (administrators only) manages **multi-stage approval chains**:
-a request matching a chain's application-name pattern and/or Access group needs
+The Chains page manages **multi-stage approval chains**. Only administrators can change a chain; Approvers and Viewers can read them. A request matching a chain's application-name pattern and/or Access group needs
 sequential approval from every one of the chain's stages, in order, rather than
 any one approver deciding it outright.
 
@@ -378,15 +378,14 @@ visible.*
 
 **Escalate now** skips the remaining timer. Escalation is otherwise
 unobservable until it fires, so this is the only way to confirm a rule is
-configured correctly without waiting; it is audited as the administrator rather
-than as the timer.
+configured correctly without waiting; it is audited under the name of the person
+who pressed it, not as the timer.
 
 **Claim TTL.** An unactioned claim is released automatically. An abandoned
 claim reads as "handled" to every other approver, which is a worse signal than
 no claim at all.
 
-Escalation runs on its own thread pool — the only job in the tool that does. It
-is the first scheduled job needing answer-bearing network calls *and* a
+Escalation runs on its own thread pool. Since 1.22.0 the update check has one too. Every other job shares one scheduler thread. Escalation was the first scheduled job needing answer-bearing network calls *and* a
 synchronous result, and on the shared scheduler thread a slow tenant would
 stall JIT expiry, which fails silently: time-bound access would never expire
 while every health check stayed green.
@@ -437,8 +436,8 @@ the endpoint accepted the request and nothing more.
 
 ### 2.10 Webhook Notifications
 
-Outbound webhooks fire on new requests, decisions, expiry, revocation and
-re-opening, in a format chosen by `WEBHOOK_FORMAT` (`generic`, `slack`,
+Outbound webhooks fire on new requests, decisions, expiry, revocation,
+re-opening and escalation, in a format chosen by `WEBHOOK_FORMAT` (`generic`, `slack`,
 `teams`).
 
 Decisions state their **consequence**, not just their direction:
@@ -482,7 +481,7 @@ and shows nothing, and wins if both are set (§6.1).
 
 ![](assets/login-notice.png)
 
-*Figure 25 — the login page with a custom notice under its own title, where the
+*Figure 22 — the login page with a custom notice under its own title, where the
 legal disclaimer normally sits. Plain text in a neutral grey; red stays
 reserved for the legal warning.*
 
@@ -507,7 +506,7 @@ All of these are audited.
 
 ![](assets/users.png)
 
-*Figure 22 — the Users page. New accounts always start as Viewer; raising that
+*Figure 23 — the Users page. New accounts always start as Viewer; raising that
 is a separate, deliberate step.*
 
 > **The bootstrap variables cannot rotate a password.**
@@ -539,9 +538,10 @@ Two health signals, deliberately separate, because "the container is down" and
 | `/api/health/dependencies` | session | Full per-component detail |
 
 `/actuator/health` deliberately ignores dependencies. Docker, the deployment
-script, CasaOS and the UAG all consume it — and CasaOS *recreates the container*
-when it fails, while the UAG de-pools the backend. Letting a tenant outage turn
-it red would take down a healthy service in response to someone else's problem.
+script, the host updater and the UAG all consume it. If it failed, the updater
+would roll back a good release and the UAG would de-pool the backend. Letting a
+tenant outage turn it red would take down a healthy service in response to
+someone else's problem.
 
 Components checked:
 
@@ -556,8 +556,9 @@ The **scheduler** check is the most valuable: the JIT sweeps share one thread
 with the expiry-rule sweep and the callout-auth reminder, so one job blocked on
 a network call stops the rest. If the sweeps stall, **time-bound access silently
 never expires** while the container, the UI and every other check stay green.
-Escalation is the exception — since 1.21.0 it runs on its own pool, reported
-under the same component with a 20-minute tolerance of its own.
+Escalation is the exception. Since 1.21.0 it runs on its own pool, reported
+under the same component with a 20-minute tolerance of its own. The daily update
+check also has its own thread, since 1.22.0. It is not part of this check.
 
 The **drift** check catches requests Access is waiting on that never reached the
 tool — a lost callout, a proxy misconfiguration, an outage. Access holds an
@@ -578,7 +579,7 @@ This is two-step confirmed, fully audited, and **never touches Omnissa Access**.
 
 ![](assets/delete-confirm.png)
 
-*Figure 23 — deletion is two-step: acknowledge the consequence, then type
+*Figure 24 — deletion is two-step: acknowledge the consequence, then type
 DELETE. Both steps restate that Access is not contacted.*
 
 **Deleting a request that is still pending is refused** (HTTP 409). Access holds
@@ -588,8 +589,9 @@ given. Decline it first; a decided record deletes harmlessly.
 
 ### 2.15 API Hardening
 
-- **Optional Basic authentication** on the inbound callout endpoint, matching the
-  Username/Password fields in the Access approvals settings. Access's OPTIONS
+- **Basic authentication** on the inbound callout endpoint. Since 1.19.5 it is
+  required once a tenant is configured. It uses the Username/Password fields in
+  the Access approvals settings. Access's OPTIONS
   probe is challenged like the POST once credentials are set (since 1.19.9;
   `OMNISSA_API_CHALLENGE_OPTIONS=false` restores the exemption). A body over
   256 KB is refused with 413 before it is read (1.23.5).
@@ -620,8 +622,8 @@ and prompt a retry instead.
 
 ### 2.17 Logs, Syslog and Backup
 
-- **Log bundle** — Help → *Download Log Bundle* produces a ZIP of recent
-  application log lines, including all `AUDIT` entries. Admin only.
+- **Log bundle** — Help → *Download Log Bundle* produces a ZIP of the
+  last hour of application log lines, `AUDIT` entries included. Admin only.
 - **Syslog forwarding** — point `SYSLOG_HOST` at your collector. UDP (default),
   TCP, or TLS with optional mutual-TLS client certificates.
 - **Backup and restore** — `deploy/zimacube/backup.sh` archives the H2 database
@@ -638,7 +640,7 @@ readable by every role, including Auditor.
 
 ![](assets/help-contents.png)
 
-*Figure 24 — the Help page and its contents list, which is built from the
+*Figure 25 — the Help page and its contents list, which is built from the
 sections actually rendered rather than kept by hand. Each entry jumps to its
 section, and each section offers a back-to-top link.*
 
@@ -707,11 +709,15 @@ whom.*
 ```bash
 docker pull ghcr.io/squidlyman/omnissa-access-approvals:latest
 
+sudo mkdir -p /srv/omnissa-approvals/data
+sudo chown 10001:10001 /srv/omnissa-approvals/data
+
 docker run -d --name omnissa-approvals --restart unless-stopped \
   -p 8081:8081 \
   --env-file ./omnissa-approvals.env \
-  -v ./data:/app/data \
+  -v /srv/omnissa-approvals/data:/app/data \
   --stop-timeout 15 \
+  --cap-drop ALL --security-opt no-new-privileges:true \
   ghcr.io/squidlyman/omnissa-access-approvals:latest
 ```
 
@@ -866,7 +872,10 @@ list must also include `group` for role resolution.*
 
 **Resources → Web Apps → Settings → Approvals:** Enable Approvals = Yes, Approval
 Engine = **REST API**, URI = `https://<your-host>/api/approvals/new`.
-Username/Password only when API Basic authentication is enabled on the tool.
+Username/Password = the values of `OMNISSA_API_USERNAME` and
+`OMNISSA_API_PASSWORD`. They are required once a tenant is configured. Press
+Save after entering them. Access only decides whether to send credentials when
+this page is saved.
 Saving triggers an OPTIONS probe against the URI — a failure here usually means
 DNS, TLS, or reachability problems (Section 9).
 
@@ -895,7 +904,8 @@ recorded in the tool.
 
 ## 6. Configuration Reference
 
-All settings are container environment values. Required rows are marked ●.
+All settings are container environment values. Rows marked ● are required to
+connect a tenant. With none of them set, the tool starts on local sign-in.
 
 ### 6.1 Tenant and Sign-In
 
@@ -909,7 +919,7 @@ All settings are container environment values. Required rows are marked ●.
 | `OMNISSA_BOOTSTRAP_ADMIN_EMAIL` | — | First-run local admin email |
 | `OMNISSA_ADMIN_OAUTH_CLIENT_ID` | — | OIDC admin login client ID (blank disables OIDC login) |
 | `OMNISSA_ADMIN_OAUTH_CLIENT_SECRET` | — | OIDC client secret |
-| `OMNISSA_ADMIN_OAUTH_REDIRECT_URI` | — | Must exactly match the URI registered in Access |
+| `OMNISSA_ADMIN_OAUTH_REDIRECT_URI` | `http://localhost:8081/login/oauth2/code/omnissa` | Must exactly match the URI registered in Access. Set it to `https://<your-host>/login/oauth2/code/omnissa` |
 | `OMNISSA_ADMIN_OAUTH_ISSUER_URI` | — | `https://<tenant>/SAAS/auth` (never `/acs`) |
 | `OMNISSA_ADMIN_OAUTH_SCOPE` | `openid,email,profile,group` | Requested scopes. **`group` is what makes roles work** |
 | `OMNISSA_ADMIN_OAUTH_DISABLE_CONSENT` | `false` | Disable the Access consent prompt at startup |
@@ -948,7 +958,7 @@ All settings are container environment values. Required rows are marked ●.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OMNISSA_API_USERNAME` / `_PASSWORD` | — | HTTP Basic auth on the callout endpoint. **Required once a tenant is configured**; the application refuses to start without these or `OMNISSA_API_ALLOW_UNAUTHENTICATED` |
+| ● `OMNISSA_API_USERNAME` / `_PASSWORD` | — | HTTP Basic auth on the callout endpoint. **Required once a tenant is configured**; the application refuses to start without these or `OMNISSA_API_ALLOW_UNAUTHENTICATED` |
 | `OMNISSA_API_ALLOW_UNAUTHENTICATED` | `false` | Accept anonymous callouts anyway. Warns hourly while set |
 | `OMNISSA_API_CHALLENGE_OPTIONS` | `true` | Challenge the `OPTIONS` probe Access uses to decide whether credentials are required. Turning it off stops Access authenticating at all |
 | `OMNISSA_SECURITY_TRUSTED_PROXY_HOPS` | `0` | Reverse proxies in front of the container; decides which `X-Forwarded-For` entry is believed |
@@ -977,17 +987,18 @@ All settings are container environment values. Required rows are marked ●.
 
 A complete demonstration takes roughly thirty minutes on a fresh tenant.
 
-1. **Deploy the container** (4.1) with the three required tenant values plus a
-   local admin username/password. Confirm `/actuator/health` returns
-   `{"status":"UP"}`.
+1. **Deploy the container** (4.1) at stage A: a local admin password and no
+   tenant values. Confirm `/actuator/health` reports `"status":"UP"`.
 2. **Publish it** behind your TLS reverse proxy and confirm the login page loads.
-3. **Create the two OAuth clients** (5.1–5.2), including the **`group`** scope,
-   and restart with the OIDC values filled in. Sign in with Omnissa Access; the
+3. **Create the two OAuth clients** (5.1–5.2), including the **`group`** scope.
+   Add the stage B values from 4.1, including the API username and password,
+   and the four `OMNISSA_ADMIN_OAUTH_*` values. Recreate the container so it
+   reads them. Sign in with Omnissa Access; the
    dashboard tile should read **Connected**.
 4. **Create the role groups** in Access, read their ids from `/api/auth/claims`,
    and set `OMNISSA_ROLE_MAP`. Sign out and in; confirm your role badge.
-5. **Enable approvals** (5.3) and save — a successful save proves Access can
-   reach your endpoint.
+5. **Enable approvals** (5.3), enter the API username and password, and save.
+   A successful save proves Access can reach your endpoint.
 6. **Gate a test application**: enable License Approval Required and assign it
    User-Activated to a test user.
 7. **Request it** from the user's catalog. The app shows PENDING; within seconds
@@ -1084,7 +1095,7 @@ A complete demonstration takes roughly thirty minutes on a fresh tenant.
 
 | Symptom | Likely cause / fix |
 |---|---|
-| "Unable to connect to the URI" when saving approvals settings | Public DNS, TLS validity, or reachability of the callout path; the OPTIONS probe must return 200 |
+| "Unable to connect to the URI" when saving approvals settings | Public DNS, TLS validity, or reachability of the callout path. The `OPTIONS` probe is challenged with 401 by design and Access answers it with the credentials on that page, so a 401 from an unauthenticated test is expected |
 | Requests never appear in the queue | Confirm the URI ends in `/api/approvals/new` and Basic-auth values match both sides. Behind a UAG, keep Identity Bridging **off** for that path — the callout carries no user identity |
 | Requests missing, Access thinks they are pending | Use **Pull from Access** on the queue. `/api/health/deps` reports `DEGRADED` for this automatically |
 | Every user is a Viewer | The OIDC client is missing the **`group`** scope, or `OMNISSA_ROLE_MAP` uses group *names* instead of ids |

@@ -18,6 +18,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
+        // Its own database: the default file database is the one a local run
+        // writes, and a tenant saved there would stop this context starting.
+        "spring.datasource.url=jdbc:h2:mem:login-notice-endpoint;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "omnissa.api.username=",
+        "omnissa.bootstrap.url=",
         "omnissa.ui.login-notice-title=Authorised use only",
         "omnissa.ui.login-notice=All access is logged.\\nBy signing in you consent to monitoring.",
         "omnissa.update.check-enabled=false"

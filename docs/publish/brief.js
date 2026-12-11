@@ -93,7 +93,7 @@ const cardGrid = table(cardRows, [5400, 5400]);
 // ---- fact strips ----
 const strips = [
   ['Deploy', 'Docker / Compose on amd64 or arm64, Caddy auto-HTTPS, or behind your own reverse proxy'],
-  ['Stack', 'Java 17 / Spring Boot, React + TypeScript, embedded H2'],
+  ['Stack', 'Spring Boot 4.2 on Java 25, React + TypeScript, embedded H2'],
   ['Notifications', 'SMTP email, plus generic/Slack/Teams webhooks'],
 ];
 const stripCell = ([title, body]) => cell([

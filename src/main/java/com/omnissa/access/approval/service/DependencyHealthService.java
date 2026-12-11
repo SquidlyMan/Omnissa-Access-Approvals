@@ -12,11 +12,11 @@ import java.util.Map;
  *
  * <p>Deliberately separate from {@code /actuator/health}, which must keep
  * meaning "the container is alive" and nothing more: it is consumed by the
- * Docker health check, {@code deploy.sh}, CasaOS's tile probe and the UAG. A
- * dependency fault must never reach it — CasaOS <em>recreates the container</em>
- * when its probe fails and the UAG de-pools the backend, so letting an Omnissa
- * Access outage turn that endpoint red would take down a perfectly healthy
- * service in response to someone else's problem.
+ * Docker health check, {@code deploy.sh}, the host updater and the UAG. A
+ * dependency fault must never reach it. The updater <em>rolls back a
+ * release</em> whose health check fails and the UAG de-pools the backend, so
+ * letting an Omnissa Access outage turn that endpoint red would take down a
+ * perfectly healthy service in response to someone else's problem.
  *
  * <p>Hence two states rather than one: DOWN means this tool is broken, DEGRADED
  * means something it relies on is. Only the second is expected to be common.

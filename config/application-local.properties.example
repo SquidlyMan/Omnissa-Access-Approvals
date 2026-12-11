@@ -3,7 +3,8 @@
 # How to use:
 #   1. cp config/application-local.properties.example config/application-local.properties
 #   2. Fill in the values below.
-#   3. mvn spring-boot:run -Dspring.config.additional-location=file:./config/ -Dspring.profiles.active=local
+#   3. ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+#      ./config/ is a default config location, so no extra path is needed.
 #      Open: http://localhost:8081  (or https://approvals.example.com when deployed via Docker)
 #
 # This file is gitignored — never commit the copy with real credentials.
@@ -12,6 +13,13 @@
 omnissa.bootstrap.url=<tenant>.wss.workspaceone.com
 omnissa.bootstrap.client-id=<service-client-id>
 omnissa.bootstrap.client-secret=<service-client-secret>
+
+# ── Callout endpoint credentials ─────────────────────────────────────────────
+# Required once a tenant is named (omnissa.bootstrap.url, or one saved through
+# /api/config/server): without them the app refuses to
+# start. Enter the same pair in Access under Settings > Approvals.
+omnissa.api.username=<callout-username>
+omnissa.api.password=<long-random-password>
 
 # ── First-run local admin account ────────────────────────────────────────────
 # Auto-created on first startup when the user table is empty.

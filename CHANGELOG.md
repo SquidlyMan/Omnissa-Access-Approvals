@@ -7,7 +7,88 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The image build retries apt downloads.** Both `apt-get` calls in the
+  Dockerfile's runtime stage now pass `-o Acquire::Retries=5`. On 1 December
+  the Ubuntu mirrors timed out from GitHub's runners and both architecture
+  builds failed until a rerun. The image content is unchanged.
+- **React Router 7.18.7** (was 7.18.6). The frontend build also moves to Vite
+  8.4.0 (was 8.3.8) and `@types/react` 19.3.3 (was 19.3.0).
+- The CodeQL workflow uses `github/codeql-action` 4.39.5 (was 4.39.4). CI only.
+
+### Security
+
+- **The callout check now counts a tenant saved in the application.** It read
+  only `OMNISSA_BOOTSTRAP_URL`, so an install that named its tenant through
+  `POST /api/config/server` started with `POST /api/approvals/new` open and no
+  warning. Now that save is refused until `OMNISSA_API_USERNAME` is set, with
+  its password, or `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`. A start with a
+  stored tenant and no credentials is refused, as it already was with the
+  variable set.
+  **Upgrading:** an install in that state will not start on this release, and
+  the updater rolls back. Set the pair in the env file and under
+  **Settings > Approvals** in the Access console first, or set
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab.
+
+### Fixed
+
+- **`restore.sh` stops the running container before it replaces the
+  database.** It pointed Compose at the repository's file. Once CasaOS owns the
+  app, that file governs nothing: the stop succeeded without stopping
+  anything, so the database was swapped under the running app. It now stops
+  the container itself, refuses to continue if it is still running, and
+  recreates from the Compose file that owns the container when it restored the
+  env file. `backup.sh --quiesce` had the same flaw and labelled a live copy as
+  quiesced; it now stops the container itself and refuses if that fails.
+  With no container at all, `restore.sh` restores the files and says to run
+  `deploy.sh`, instead of waiting two minutes on a health check.
+- **Teams receives the "decision could not be delivered" message.** The
+  `request.expired` notification was the one lifecycle message still sent as
+  bare text, which a Power Automate workflow drops without error. It is now an
+  Adaptive Card like the others.
+- **The decision e-mails name the product correctly.** Their footer said
+  "Omnissa Access Approval Tool"; it now says "Access Approval Tool for
+  Omnissa". The image's title and description labels, the Intelligent Hub
+  button, the ZimaCube script headers and the development certificate now use
+  the same name.
+- **The bundled Compose files now pass all of `.env` to the app.** The three
+  root Compose files passed a fixed list of variables. That list left out
+  `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, so an install that named
+  a tenant, as the setup steps say, refused to start. `OMNISSA_ROLE_MAP`,
+  `OMNISSA_SECURITY_TRUSTED_PROXY_HOPS` and every optional setting were dropped
+  the same way. Each app service now reads `.env` with `env_file`. The Caddy
+  file treats it as optional, so `APPROVAL_DOMAIN=... docker compose up` still
+  works without one.
+
 ### Documentation
+
+- **Every document was checked against the code.** About 180 corrections
+  across the README, `SECURITY.md`, every page under `docs/`, the published
+  documents, the in-app Help page and the configuration templates. The ones
+  that matter most:
+  - The Quick Start now creates the data directory and gives it to uid 10001.
+    Without that, a first `docker run` on Linux stops at the permission check.
+  - The callout credentials are described as required once a tenant is named,
+    which they have been since 1.19.5, and the `OPTIONS` probe as challenged by
+    default, as it has been since 1.19.9. Several pages still said optional and
+    exempt.
+  - The proof-of-concept walkthrough starts with no tenant and adds the
+    tenant, callout and sign-in values together, so it no longer stops at
+    startup.
+  - Approvers are shown deciding, revoking, lifting blocks, escalating and
+    exporting, as the code allows. Several pages said only admins could.
+  - Slack approvals are described as deep links everywhere. Three pages still
+    described the in-chat flow removed in 1.16.1.
+  - Escalation and the update check are described as having their own
+    schedulers. Several pages said every job shared one thread.
+  - `/actuator/health` is described as watched by the host updater, not by
+    CasaOS, which probes `/`.
+  - The webhook payload examples show the fields and wording the tool sends.
+  - Notes for Nginx Proxy Manager users on CVE-2026-118899, the README fix
+    for the firewall bridge rule as a drop-in that survives a redeploy, and
+    the `LAN_SUBNET` override for networks larger than a /24.
+  - Two internal addresses in an example log line are replaced.
 
 - **The December community update is in the repository** as
   `docs/publish/blog-update-1.25.1.md`, built by `build.sh` with the other

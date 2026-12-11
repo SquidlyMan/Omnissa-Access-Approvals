@@ -39,7 +39,8 @@
                  folder named by springdoc.swagger-ui.version (its own default
                  is the version it was built with), so application.properties
                  sets that to the same version and must move with this pin;
-                 SwaggerUiServedTest guards the pair. Drop both once springdoc manages >= 5.34.1. -->
+                 SwaggerUiServedTest guards the pair. Drop both once springdoc manages
+                 the pinned version or later. -->
             <dependency>
                 <groupId>org.webjars</groupId>
                 <artifactId>swagger-ui</artifactId>

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Omnissa Access Approvals — host-side updater (#83, part 3).
+# Access Approval Tool for Omnissa — host-side updater (#83, part 3).
 #
 # Applies a deployment the administrator approved in the console. The
 # application only ever writes a one-line file naming a version; this script
@@ -17,7 +17,9 @@
 #      existence: ask the registry for the manifest, because 1.99.0 passes
 #      the regex and would otherwise leave a rewritten compose and a stopped
 #      container.
-#   3. Record the current pin, so a rollback is exact.
+#   3. Record the current pin and keep a copy of the compose file. A rollback
+#      returns to the last version this host proved, read from last-known-good,
+#      which can differ from the pin.
 #   4. Rewrite the pin, pull, hand the mounted directories to the user the
 #      target image runs as, recreate. Releases before 1.24.0 ran as root and
 #      later ones run as uid 10001; the directories outlive both, so their
@@ -108,7 +110,7 @@ PROJECT=$(docker inspect "$APP" --format '{{index .Config.Labels "com.docker.com
 # firewall rule in DOCKER-USER can drop a loopback probe that hairpins through
 # the bridge, and a probe that cannot connect would look like a failed deploy.
 # Prefer the address the container is actually published on. A host with more
-# than one LAN address (a second NIC came up with ZimaOS 1.8.0) can route out
+# than one LAN address, such as a ZimaCube with a second NIC up, can route out
 # of one while publishing on the other, and a probe at the wrong one is refused
 # outright — which looked like two starts in a row that "never became healthy"
 # on 2026-11-07, with the application up the whole time. The default route is

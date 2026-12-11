@@ -81,8 +81,13 @@ a background thread with no HTTP request, so the public URL cannot be derived
 from forwarded headers. If it is blank the tool sends the plain-text
 notification rather than emitting broken links.
 
-`WEBHOOK_URL` carries **all** tool notifications (new requests, decisions, and
-undeliverable notices), so they all land in the chosen channel.
+`WEBHOOK_URL` carries **all** tool notifications, so they all land in the chosen
+channel:
+
+- new requests, decisions and undeliverable notices
+- JIT expiry and re-open notices, and escalation nudges, unless
+  `WEBHOOK_NOTIFY_LIFECYCLE=false`
+- update notices, when `OMNISSA_UPDATE_NOTIFY_WEBHOOK=true`
 
 Env changes need a container **recreate**, not a restart:
 
@@ -111,7 +116,7 @@ The full set of options — time-bound (JIT) durations, the re-request policy,
 permanent vs temporary decline — is on the resulting screen. See
 [Access Lifecycle](access-lifecycle.md).
 
-Decisions made this way are attributed to the signed-in admin, exactly as if the
+Decisions made this way are attributed to the signed-in Admin or Approver, exactly as if the
 request had been opened from the queue.
 
 ## Who can see, and who can act

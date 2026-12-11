@@ -15,6 +15,11 @@ services:
     ports:
       - "443:8443"    # HTTPS
       - "80:8080"     # HTTP (redirects to HTTPS automatically)
+    # Every key in .env reaches the app, including the ones not listed below:
+    # OMNISSA_API_USERNAME and OMNISSA_API_PASSWORD (required once a tenant is
+    # named), OMNISSA_ROLE_MAP and the optional settings.
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8443
       SERVER_HTTP_PORT: 8080

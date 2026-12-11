@@ -52,10 +52,10 @@ public class SpaController {
      * must answer 404 (or the security chain's JSON 401/403) rather than an
      * HTML shell with status 200 — the SPA checks {@code res.ok} and would read
      * a page of markup as a successful, empty response. {@code /actuator} is
-     * listed for the same reason and one blunter one: Docker, CasaOS and the
-     * UAG health monitor act on a failure there, and CasaOS <em>recreates the
-     * container</em>, so an actuator path must never answer 200-with-HTML
-     * merely because the endpoint was not exposed.
+     * listed for the same reason and one blunter one: Docker, the host updater
+     * and the UAG health monitor act on a failure there, and the updater
+     * <em>rolls back the release</em>, so an actuator path must never answer
+     * 200-with-HTML merely because the endpoint was not exposed.
      *
      * <p>The security-filter paths are listed even though they normally never
      * reach MVC, because they do when OAuth2 login is not configured — an

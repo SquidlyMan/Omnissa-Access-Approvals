@@ -203,7 +203,7 @@ export default function RequestDetailPage() {
           <p className="text-xs text-gray-400 mt-2">
             <span className="font-medium">Revoke access</span> returns the app to a requestable
             state after about a minute. <span className="font-medium">Revoke and block</span> keeps
-            the user excluded until an admin lifts it.
+            the user excluded until an admin or approver lifts it with Allow re-request.
           </p>
         </div>
       )}

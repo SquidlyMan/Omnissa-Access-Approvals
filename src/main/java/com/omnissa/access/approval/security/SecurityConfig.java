@@ -151,8 +151,10 @@ public class SecurityConfig {
     }
 
     /**
-     * Optional Basic auth on the inbound callout endpoint. Runs before the
-     * Spring Security chain; a no-op when omnissa.api.username is blank.
+     * Basic auth on the inbound callout endpoint. Runs before the Spring
+     * Security chain. It passes requests through only when omnissa.api.username
+     * is blank, which startup allows only with no tenant named or with
+     * omnissa.api.allow-unauthenticated=true.
      */
     @Bean
     public FilterRegistrationBean<ApiBasicAuthFilter> apiBasicAuthFilter() {
@@ -495,10 +497,12 @@ public class SecurityConfig {
      * <em>overflow claim</em> ({@code ovc}/{@code ovl} in the token) once the
      * list grows, so the ID token alone does not carry it.
      *
-     * <p>Every signed-in user keeps their OIDC authorities and gains at least
-     * {@link GroupRoleMapper#DEFAULT_ROLE}. With no {@code omnissa.rbac.role-map}
-     * configured, that is all anyone gets — deliberately, so enabling the map is
-     * the explicit act that grants privilege.
+     * <p>Every signed-in user keeps their OIDC authorities and gets the roles
+     * their groups map to. A user whose groups match nothing gets
+     * {@link GroupRoleMapper#DEFAULT_ROLE} as a fallback. With no
+     * {@code omnissa.rbac.role-map} configured, that is all anyone gets.
+     * This is deliberate, so enabling the map is the explicit act that grants
+     * privilege.
      *
      * <p>Also captures a {@link DirectoryProfile} snapshot (email/phone/UPN/etc.)
      * for this user, keyed on the same identity string
