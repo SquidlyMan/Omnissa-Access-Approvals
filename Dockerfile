@@ -13,7 +13,12 @@ FROM eclipse-temurin:25-jre
 # The Ubuntu base also ships pebble, Canonical's service manager, as a loose
 # Go binary that nothing here runs; it is removed so a Go advisory can never
 # be reported against a Java image (the 1.23.4 image carried thirteen).
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+# apt retries each download, because the Ubuntu mirrors sometimes time out from
+# GitHub's runners: on 1 December both architectures failed here and a plain
+# rerun passed.
+RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
     && rm -f /usr/bin/pebble
 WORKDIR /app
 COPY --from=build /app/target/omnissa-approval-*.jar app.jar
