@@ -12,8 +12,8 @@ to a completed decision in two clicks.
 
 ## Why the buttons open the tool instead of deciding in Teams
 
-Slack approvals happen entirely in chat. Teams cannot do the same cheaply, for
-two concrete reasons:
+Teams cannot deliver a decision straight from the card without extra cost,
+for two concrete reasons:
 
 1. **Office 365 connectors are retired.** Microsoft began retiring them in
    August 2024 and completed the rollout in 2026. Connectors were what made
@@ -29,9 +29,8 @@ beyond cost:
 - **No new inbound endpoint, no shared secret, no HMAC.** Nothing to expose or
   rotate.
 - **Stronger identity.** The approver authenticates with the tool's own OIDC
-  login, so the decision is attributed to a verified user — not to "whoever can
-  see the message" (the Slack model has to compensate for this with an explicit
-  approver map).
+  login, so the decision is attributed to a verified user, not to whoever can
+  see the message. Slack approvals work the same way for this reason.
 - **The Power Automate flow stays trivial** — one template, no custom logic.
 
 The trade: the decision happens in a browser tab rather than inside Teams.
@@ -93,7 +92,7 @@ docker compose -f <compose file> up -d --force-recreate
 
 Only the **approver's browser** needs to reach the tool — Teams itself never
 calls it. If the admin UI is LAN-only, approvers must be on the LAN or VPN to
-follow the links. Unlike the Slack integration, **no new internet-facing
+follow the links. As with the Slack integration, **no new internet-facing
 endpoint is required**.
 
 ---
@@ -113,7 +112,7 @@ The full set of options — time-bound (JIT) durations, the re-request policy,
 permanent vs temporary decline — is available on the resulting screen. See
 [Access Lifecycle](access-lifecycle.md).
 
-Decisions made this way are attributed to the signed-in admin, exactly as if the
+Decisions made this way are attributed to the signed-in Admin or Approver, exactly as if the
 request had been opened from the queue.
 
 ## Who can see, and who can act
@@ -144,7 +143,8 @@ the same audience as the request queue itself.
 | Symptom | Cause |
 |---|---|
 | Card posts but shows as raw JSON | The flow's post action is sending the payload as text — set it to the raw trigger body |
-| Plain text arrives instead of a card | `TEAMS_ACTIONABLE` is not `true`, `WEBHOOK_FORMAT` is not `teams`, or `APP_BASE_URL` is blank |
+| Plain text arrives instead of a card | `TEAMS_ACTIONABLE` is not `true`, or `APP_BASE_URL` is blank |
+| The flow runs but posts nothing | `WEBHOOK_FORMAT` is not `teams`, so the tool sends a payload with no card for the flow to post |
 | Buttons open a broken/unreachable URL | `APP_BASE_URL` is wrong, or the approver is off-network for a LAN-only deployment |
 | Nothing posts at all | The workflow URL is wrong or the flow is turned off — check the run history in Power Automate |
 | Older `webhook.office.com` URL stopped working | That is a retired Office 365 connector; recreate it as a workflow (above) |

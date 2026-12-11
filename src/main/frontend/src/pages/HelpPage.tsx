@@ -126,13 +126,18 @@ const CONFIG_VARS: ConfigVar[] = [
   { name: 'OMNISSA_ADMIN_OAUTH_REDIRECT_URI', def: '—', purpose: 'Redirect URI; must exactly match the URI registered on the Access client.' },
   { name: 'OMNISSA_ADMIN_OAUTH_ISSUER_URI', def: '—', purpose: 'Tenant OIDC issuer, e.g. https://<tenant>/SAAS/auth.' },
   { name: 'OMNISSA_ADMIN_OAUTH_DISABLE_CONSENT', def: 'false', purpose: 'true disables the Access client user-consent prompt at startup (needs admin rights).' },
+  { name: 'OMNISSA_ADMIN_OAUTH_SCOPE', def: 'openid,email,profile,group', purpose: 'Scopes requested at sign-in. group makes Access send the group claims that roles come from.' },
+  { name: 'OMNISSA_ROLE_MAP', def: '—', purpose: 'Comma-separated <groupId>:<ROLE> pairs that map Access groups to roles. Unset means every Omnissa Access user is a Viewer.' },
   { name: 'OMNISSA_AUTH_LOCAL_LOGIN_DISABLED', def: 'false', purpose: 'true hides the local username/password form; OAuth-only sign-in.' },
   { name: 'OMNISSA_UI_DISCLAIMER_DISABLED', def: 'false', purpose: 'true removes the legal & non-production disclaimer from the login page and shows nothing there — wins over a custom notice; logged at startup.' },
   { name: 'OMNISSA_UI_LOGIN_NOTICE', def: '—', purpose: 'Your own login-page notice in the disclaimer\'s place (plain text; a literal \\n is a line break). Ignored while the disclaimer is disabled.' },
   { name: 'OMNISSA_UI_LOGIN_NOTICE_TITLE', def: 'Notice', purpose: 'Heading above the custom notice.' },
-  { name: 'OMNISSA_API_USERNAME', def: '—', purpose: 'Enables HTTP Basic authentication on the approval callout API (username).' },
-  { name: 'OMNISSA_API_PASSWORD', def: '—', purpose: 'Password for callout API Basic authentication.' },
+  { name: 'OMNISSA_API_USERNAME', def: '—', purpose: 'Username for HTTP Basic authentication on the approval callout API. Required once OMNISSA_BOOTSTRAP_URL names a tenant.' },
+  { name: 'OMNISSA_API_PASSWORD', def: '—', purpose: 'Password for callout API Basic authentication. Required once a tenant is configured. Use a long random value.' },
   { name: 'OMNISSA_API_RATE_LIMIT', def: '60', purpose: 'Callout requests per minute per source IP; 0 disables rate limiting.' },
+  { name: 'OMNISSA_API_ALLOW_UNAUTHENTICATED', def: 'false', purpose: 'true accepts unauthenticated callouts on a tenant-configured install. Only for an endpoint nothing untrusted can reach. A warning is logged hourly while it is set.' },
+  { name: 'OMNISSA_API_CHALLENGE_OPTIONS', def: 'true', purpose: 'Challenges the Access OPTIONS probe so Access learns that credentials are required. Leave it on.' },
+  { name: 'OMNISSA_SECURITY_TRUSTED_PROXY_HOPS', def: '0', purpose: 'How many reverse proxies sit in front of the container. Rate limits and the login throttle use it to find the client address. 0 uses the socket peer.' },
   { name: 'SERVER_PORT', def: '8081', purpose: 'HTTP listen port of the application.' },
   { name: 'SPRING_MAIL_HOST', def: '—', purpose: 'SMTP server for email notifications.' },
   { name: 'SPRING_MAIL_PORT', def: '—', purpose: 'SMTP server port.' },
@@ -175,7 +180,7 @@ export default function HelpPage() {
           <p>
             The Access Approval Tool for Omnissa receives approval callouts from Omnissa Access whenever
             a user requests an application. Requests appear in this tool's queue, where
-            administrators review and approve or reject them. Each decision is sent back to
+            administrators and approvers review and approve or reject them. Each decision is sent back to
             Omnissa Access, which then grants or withholds the application for the user.
           </p>
         </HelpSection>
@@ -300,7 +305,8 @@ export default function HelpPage() {
             Required Omnissa Access client settings: type{' '}
             <span className="font-medium text-gray-800">User Access Token</span> (confidential),
             grant <Code>authorization_code</Code>, PKCE enforced is supported, scopes{' '}
-            <Code>openid email profile</Code>.
+            <Code>openid email profile group</Code>. The <Code>group</Code> scope makes Access send
+            the group claims that roles come from. Without it every signed-in user is a Viewer.
           </p>
           <p>Bootstrap environment values:</p>
           <ul className="list-disc pl-5 space-y-2">
@@ -382,8 +388,8 @@ export default function HelpPage() {
                 <tr>
                   <td className="px-3 py-2 font-medium text-gray-800">Auditor</td>
                   <td className="px-3 py-2">
-                    The audit trail <span className="font-medium">only</span>, including its CSV
-                    export — no live queue, no request details, no decisions
+                    The audit trail, including its CSV export, and the request CSV export — no live
+                    queue, no request details, no decisions
                   </td>
                 </tr>
               </tbody>
@@ -459,7 +465,7 @@ export default function HelpPage() {
           </p>
           <ul className="list-disc pl-5 space-y-2">
             <li>
-              <span className="font-medium text-gray-800">Change my password</span> — in the top
+              <span className="font-medium text-gray-800">Change password</span> — in the top
               bar, for any account signed in <span className="font-medium">locally</span>. Requires
               your current password. Signed in with Omnissa Access? That credential lives in your
               identity provider, so the option does not appear.
@@ -513,9 +519,15 @@ export default function HelpPage() {
         <HelpSection title="Security Options">
           <ul className="list-disc pl-5 space-y-2">
             <li>
-              <EnvVar name="OMNISSA_API_USERNAME" /> / <EnvVar name="OMNISSA_API_PASSWORD" /> — enable
-              HTTP Basic authentication on the approval callout API. Set the same values in the
-              Omnissa Access approvals settings Username and Password fields.
+              <EnvVar name="OMNISSA_API_USERNAME" /> / <EnvVar name="OMNISSA_API_PASSWORD" /> — HTTP
+              Basic authentication on the approval callout API. Required once a tenant is configured:
+              the tool refuses to start without them. Set the same values in the Omnissa Access
+              approvals settings Username and Password fields, then press Save there.
+            </li>
+            <li>
+              <EnvVar name="OMNISSA_API_ALLOW_UNAUTHENTICATED" />=<Code>true</Code>: accepts
+              unauthenticated callouts instead. Use it only when nothing untrusted can reach the
+              endpoint. A warning is logged every hour while it is set.
             </li>
             <li>
               <EnvVar name="OMNISSA_AUTH_LOCAL_LOGIN_DISABLED" />=<code className="text-xs bg-gray-100 text-gray-800 rounded px-1.5 py-0.5">true</code> —
@@ -526,7 +538,7 @@ export default function HelpPage() {
 
         <HelpSection title="Audit Trail">
           <p>
-            Every incoming request, every decision (with the deciding admin's username), and every
+            Every incoming request, every decision with the username of whoever made it, and every
             auto-rule action is recorded in the audit trail. View it under{' '}
             <span className="font-medium text-gray-800">Queue &gt; Audit</span> tab. Audit lines are
             also written to the application log with the{' '}
@@ -535,8 +547,8 @@ export default function HelpPage() {
           </p>
           <p>
             Decision lines in the log and syslog export carry named attribution in the message,
-            e.g. <Code>Approved by &lt;admin&gt;</Code>, <Code>Rejected by &lt;admin&gt; (bulk
-            action)</Code>, or <Code>Auto-Approved by rule #N</Code>.
+            e.g. <Code>Approved by &lt;user&gt;</Code>, <Code>Rejected by &lt;user&gt;</Code>, or{' '}
+            <Code>Auto-approved by rule #N</Code>.
           </p>
         </HelpSection>
 
@@ -572,8 +584,9 @@ export default function HelpPage() {
             <li>
               <span className="font-medium text-gray-800">Allow re-request</span> — any blocked
               request shows this action on its detail page. It lifts the exclusion so the user can
-              request the app again, and is fully audited. Blocked records live under the{' '}
-              <span className="font-medium text-gray-800">Deactivated</span> tab.
+              request the app again, and is fully audited. A blocked decline stays under the{' '}
+              <span className="font-medium text-gray-800">Rejected</span> tab. A revoke and block moves
+              the request to the <span className="font-medium text-gray-800">Deactivated</span> tab.
             </li>
           </ul>
           <p>
@@ -721,8 +734,11 @@ export default function HelpPage() {
           </p>
           <p>
             Set <EnvVar name="WEBHOOK_URL" /> in the env file to POST a notification for each new
-            access request and for each decision (approved or rejected, whether made by an admin or
-            an auto-approval rule), and <EnvVar name="WEBHOOK_FORMAT" /> to match the receiving
+            access request and for each decision, approved or rejected, whether made by an admin, an
+            approver or an auto-approval rule. It also posts escalations, decisions that could not be
+            delivered, revoked access, and apps that become requestable again.{' '}
+            <EnvVar name="WEBHOOK_NOTIFY_LIFECYCLE" />=<Code>false</Code> turns off escalations,
+            revocations and reopenings. Set <EnvVar name="WEBHOOK_FORMAT" /> to match the receiving
             system:
           </p>
           <ul className="list-disc pl-5 space-y-2">
@@ -769,15 +785,20 @@ export default function HelpPage() {
             an admin decision, then an auto-rule decision (<Code>decidedBy</Code> is{' '}
             <Code>auto-approval-rule</Code> and <Code>rule</Code> carries the rule number):
           </p>
-          <CodeBlock>{'{"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","decision":"approved","decidedBy":"dean","decidedDate":"2026-07-03T18:00:00Z"}'}</CodeBlock>
+          <CodeBlock>{'{"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","decision":"approved","decidedBy":"approver1","decidedDate":"2026-07-03T18:00:00Z"}'}</CodeBlock>
           <CodeBlock>{'{"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","decision":"rejected","decidedBy":"auto-approval-rule","rule":"#7","decidedDate":"2026-07-03T18:00:00Z"}'}</CodeBlock>
           <p>
-            Example <Code>slack</Code>/<Code>teams</Code> payloads — new request, admin decision,
-            auto-rule decision:
+            These payloads also carry <Code>requester</Code>: the user's name, else their email,
+            else <Code>user &lt;id&gt;</Code>. Decision payloads also carry <Code>permanent</Code>,{' '}
+            <Code>accessTtlMinutes</Code> and <Code>reRequestable</Code>.
+          </p>
+          <p>
+            Example <Code>slack</Code> payloads for a new request, a decision by a person and an
+            auto-rule decision. Teams receives the same text inside an Adaptive Card message.
           </p>
           <CodeBlock>{'{"text":"New access request: Example App (SAML) requested by user 123456 — approve or reject in the Access Approval Tool."}'}</CodeBlock>
-          <CodeBlock>{'{"text":"Approved by dean: Example App (SAML) (user 123456)"}'}</CodeBlock>
-          <CodeBlock>{'{"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456)"}'}</CodeBlock>
+          <CodeBlock>{'{"text":"Approved by approver1: Example App (SAML) (user 123456) — permanent access"}'}</CodeBlock>
+          <CodeBlock>{'{"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456) — temporary: the user may request again"}'}</CodeBlock>
           <p>
             Configuration changes are made in the env file (or container key values) and require a
             container recreate to apply. Delivery failures never block request ingestion or
@@ -871,7 +892,9 @@ export default function HelpPage() {
               — read the group's id from the same place role-mapping ids come from,{' '}
               <Code>GET /api/auth/claims</Code> after signing in — or{' '}
               <span className="font-medium text-gray-800">one named person</span>, matched on the
-              username or email they sign in with.
+              username or email they sign in with. Meeting the stage is not enough on its own: the
+              person must also hold Approver or Admin to decide. A Viewer or Auditor stage can
+              only be met by someone who also holds Approver, or by an Admin.
             </li>
             <li>
               Approving a non-final stage never contacts Omnissa Access — the request stays pending
@@ -1071,7 +1094,7 @@ export default function HelpPage() {
           </ul>
           <p>
             Once approved, the banner reads <span className="font-medium text-gray-800">waiting for
-            the host to apply it</span> until the updater runs. The container restarts; the running
+            the host to pick it up</span> until the updater runs. The container restarts; the running
             version is the proof it worked, not the health check, which is UP on any version.
           </p>
         </HelpSection>
@@ -1107,8 +1130,9 @@ export default function HelpPage() {
             </li>
             <li>
               <span className="font-medium text-gray-800">Scheduler</span> — a JIT sweep has not run
-              for about 5 minutes, or the hourly rule sweep for about 3 hours. The most valuable
-              check here: all scheduled jobs share one thread, so if the sweeps wedge, time-bound
+              for about 5 minutes, the hourly rule sweep for about 3 hours, or the escalation sweep
+              for about 20 minutes. This is the most valuable check: the JIT sweeps and the rule sweep
+              share one thread, so if they wedge, time-bound
               access <span className="font-medium text-gray-800">silently never expires</span> while
               everything else looks healthy.
             </li>
@@ -1151,8 +1175,10 @@ export default function HelpPage() {
         <HelpSection title="CSV Export">
           <p>
             On the <span className="font-medium text-gray-800">Queue &gt; Audit</span> tab, click{' '}
-            <span className="font-medium text-gray-800">Export CSV</span> to download the full
-            request history, including who decided each request.
+            <span className="font-medium text-gray-800">Export audit trail</span> to download every
+            audit event, or <span className="font-medium text-gray-800">Export requests</span> to
+            download the request history, including who decided each request. Admins and Auditors
+            can export the audit trail. Admins, Approvers and Auditors can export requests.
           </p>
         </HelpSection>
 
@@ -1178,8 +1204,8 @@ export default function HelpPage() {
           )}
           <p>
             Application logs can also be forwarded to a syslog server. Set the{' '}
-            <EnvVar name="SYSLOG_HOST" /> container environment value, then restart the container
-            to apply. <EnvVar name="SYSLOG_PORT" /> takes a port number only (e.g.{' '}
+            <EnvVar name="SYSLOG_HOST" /> container environment value, then recreate the container
+            to apply. A restart does not re-read the env file. <EnvVar name="SYSLOG_PORT" /> takes a port number only (e.g.{' '}
             <Code>SYSLOG_PORT=514</Code>); the default is 514. The transport is chosen by{' '}
             <EnvVar name="SYSLOG_PROTOCOL" />: <Code>udp</Code> (default), <Code>tcp</Code>, or{' '}
             <Code>tls</Code>.
@@ -1200,7 +1226,9 @@ export default function HelpPage() {
 
         <HelpSection title="Configuration Reference">
           <p>
-            All container environment values, their defaults, and what they do. Values are set in
+            The main container environment values, their defaults, and what they do. Every
+            setting, including the password policy and update settings, is in{' '}
+            <Code>docs/configuration.md</Code>. Values are set in
             the env file (or container key values) and require a container recreate to apply.
           </p>
           <div className="overflow-x-auto">

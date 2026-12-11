@@ -8,7 +8,7 @@
 #      SSL_KEYSTORE_PASSWORD are not used in this mode)
 #   2. docker compose -f docker-compose-proxy.yml up -d --build
 #   3. Point your proxy at http://<host>:8081 for approvals.example.com
-#      (see README "Deploying behind your own reverse proxy" for the nginx config —
+#      (see docs/deployment.md "Reverse Proxy Requirements" for the nginx config:
 #      the SSE endpoint /api/approvals/stream needs proxy_buffering off)
 
 services:
@@ -21,6 +21,12 @@ services:
       # runs in a container (e.g. Nginx Proxy Manager) and reaches the app over
       # the Docker/LAN network.
       - "8081:8081"
+    # Every key in .env reaches the app, including the ones not listed below:
+    # OMNISSA_API_USERNAME and OMNISSA_API_PASSWORD (required once a tenant is
+    # named), OMNISSA_ROLE_MAP, OMNISSA_SECURITY_TRUSTED_PROXY_HOPS and the
+    # optional settings.
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8081
       # Uncomment once the proxy is the only way in and it serves HTTPS only:

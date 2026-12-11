@@ -12,6 +12,13 @@ services:
     build: .
     expose:
       - "8081"
+    # Every key in .env reaches the app, including the ones not listed below:
+    # OMNISSA_API_USERNAME and OMNISSA_API_PASSWORD (required once a tenant is
+    # named), OMNISSA_ROLE_MAP and the optional settings. The file is optional
+    # here, so the APPROVAL_DOMAIN=... usage above still works without one.
+    env_file:
+      - path: .env
+        required: false
     environment:
       SERVER_PORT: 8081
       # Caddy is the only way in and it serves HTTPS only, so the session
