@@ -37,6 +37,15 @@ with the **Client Credentials** grant — see
 | `OMNISSA_BOOTSTRAP_CLIENT_ID` | — | Service client ID (e.g. `ApprovalService`) |
 | `OMNISSA_BOOTSTRAP_CLIENT_SECRET` | — | Service client secret |
 
+These three seed the tenant record on first start, and only while none is
+stored. On an existing install, changing them does not change the stored
+tenant or rotate the secret. An Admin changes those with `PUT /api/config/server`.
+
+The callout check reads only `OMNISSA_BOOTSTRAP_URL`. If you set the tenant
+through `/api/config/server` instead, set `OMNISSA_API_USERNAME` and
+`OMNISSA_API_PASSWORD` anyway. Nothing refuses to start without them on that
+route.
+
 ## First-Run Local Admin (bootstrap)
 
 Creates a local administrator account on first startup, **only when the user
@@ -73,7 +82,7 @@ and still restrict who can use the client in the Access console.
 |---|---|---|
 | `OMNISSA_ADMIN_OAUTH_CLIENT_ID` | — | OIDC client ID from Omnissa Access (e.g. `ApprovalAdmin`) |
 | `OMNISSA_ADMIN_OAUTH_CLIENT_SECRET` | — | Secret of that client |
-| `OMNISSA_ADMIN_OAUTH_REDIRECT_URI` | — | Must **exactly** match the redirect URI registered on the Access client: `https://<your-host>/login/oauth2/code/omnissa` (public hostname, not the backend host/port) |
+| `OMNISSA_ADMIN_OAUTH_REDIRECT_URI` | `http://localhost:8081/login/oauth2/code/omnissa` | Must **exactly** match the redirect URI registered on the Access client: `https://<your-host>/login/oauth2/code/omnissa` (public hostname, not the backend host/port) |
 | `OMNISSA_ADMIN_OAUTH_ISSUER_URI` | — | Tenant OIDC issuer: `https://<tenant>/SAAS/auth` — the `issuer` value from `/.well-known/openid-configuration`. **Not** `/SAAS/auth/acs` or any other path |
 | `OMNISSA_ADMIN_OAUTH_DISABLE_CONSENT` | `false` | `true` = at startup, automatically disable the user-consent prompt on the OIDC client via the Access admin API (requires the service client to have admin rights). Set it after confirming OAuth2 login works |
 | `OMNISSA_ADMIN_OAUTH_SCOPE` | `openid,email,profile,group` | Scopes requested at sign-in. The **`group`** scope is what makes Access emit the `group_names` / `group_ids` claims that [roles](#roles-rbac) are resolved from. Override only if your tenant does not advertise it in `scopes_supported` — the tool works without it, users simply have no group claim to map |
@@ -267,7 +276,7 @@ sign-in; nothing needs resetting by hand.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OMNISSA_API_USERNAME` | — | HTTP Basic auth on `POST /api/approvals/new`. Configure the same username/password in the Access console under **Settings > Approvals**. **Required once `OMNISSA_BOOTSTRAP_URL` is set** — the application refuses to start without either this or `OMNISSA_API_ALLOW_UNAUTHENTICATED`. `OPTIONS` probes always remain unauthenticated, so saving the Access settings still works |
+| `OMNISSA_API_USERNAME` | — | HTTP Basic auth on `POST /api/approvals/new`. Configure the same username/password in the Access console under **Settings > Approvals**. **Required once `OMNISSA_BOOTSTRAP_URL` is set** — the application refuses to start without either this or `OMNISSA_API_ALLOW_UNAUTHENTICATED`. The `OPTIONS` probe Access sends is challenged too, by default. That challenge is what makes Access send credentials; see `OMNISSA_API_CHALLENGE_OPTIONS` |
 | `OMNISSA_API_PASSWORD` | — | Password paired with `OMNISSA_API_USERNAME`. Make it long and random (`openssl rand -base64 32`): nobody types it, and it is all that protects the one endpoint facing the internet. Under 16 characters, blank, or equal to the username is logged as weak at startup and hourly (since 1.24.0); it is reported, not refused |
 | `OMNISSA_API_ALLOW_UNAUTHENTICATED` | `false` | Accept unauthenticated callouts on a tenant-configured install. Only appropriate where the endpoint genuinely cannot be reached from anywhere untrusted; a warning is logged hourly while it is set |
 | `OMNISSA_API_CHALLENGE_OPTIONS` | `true` | Challenge the `OPTIONS` probe Access sends, rather than exempting it. **This is what makes Access authenticate at all** — see [How Access decides to send credentials](#how-access-decides-to-send-credentials). Setting it `false` restores the old exempt behaviour and Access stops sending credentials |
@@ -405,7 +414,8 @@ registry listed on the last check — older ones too, for rollback — and:
   administrator — and the approval aborts if that row cannot be written. A
   restart follows within seconds; a deploy with no trace of who asked is the
   worse outcome.
-- **Then a single line is written** to `$OMNISSA_UPDATE_CONTROL_DIR/update-requested`.
+- **Then the target version is written** to `$OMNISSA_UPDATE_CONTROL_DIR/update-requested`.
+  A rollback below the floor adds a second line that marks it as confirmed.
   That is all the application ever does. Pulling, recreating and verifying
   happen on the host, which is where the Docker privilege already lives — the
   container is never handed the socket.
@@ -427,6 +437,7 @@ holds) and the next check tries again.
 | Variable | Default | Description |
 |---|---|---|
 | `SERVER_PORT` | `8081` | HTTP listen port of the application |
+| `SERVER_HTTP_PORT` | `8080` | Standalone TLS mode only, when a keystore is set. A plain-HTTP port that redirects every request to HTTPS on `SERVER_PORT` |
 | `SERVER_SERVLET_SESSION_COOKIE_SECURE` | unset | Mark the session cookie `Secure`. Behind a TLS proxy the container sees plain HTTP, so Tomcat does not set the flag on its own; set `true` once the proxy is the only way in (the Caddy compose file does). Leave it unset while anything still opens the app over plain `http://…:8081`, or sign-in loops. The cookie is always `SameSite=Lax` |
 
 **The tenant configuration over the API** (`/api/config/server`, Admin only):
@@ -446,7 +457,7 @@ notification went out that did not.
 | Variable | Default | Description |
 |---|---|---|
 | `SPRING_MAIL_HOST` | — | SMTP server hostname |
-| `SPRING_MAIL_PORT` | `587` | SMTP port |
+| `SPRING_MAIL_PORT` | `25` | SMTP port. The Compose files in the repository root default it to `587`; the ZimaCube env file does not, so set it there |
 | `SPRING_MAIL_USERNAME` | — | SMTP authentication username |
 | `SPRING_MAIL_PASSWORD` | — | SMTP authentication password |
 | `SPRING_MAIL_FROM` | `no-reply@example.com` | Sender (From) address for requester emails — must be an address the relay accepts (Office 365: an accepted-domain address matching the sending account) |
@@ -468,15 +479,24 @@ them if a slow relay is timing out legitimately; do not remove them.
 ## Webhook Notifications
 
 POSTs a notification whenever a new activation request arrives and whenever
-a request is decided (approved or rejected — by an admin or by an
-auto-approval rule). Fire-and-forget: delivery failures are logged as WARN
-and never block request ingestion or decisions.
+a request is decided. A decision can come from an Admin, an Approver or an
+auto-approval rule. The webhook also carries:
+
+- `request.expired` when a decision cannot be delivered because Access no
+  longer holds the request;
+- `request.escalated` for an escalation nudge;
+- `update.available` when that is switched on under
+  [Update Detection](#update-detection).
+
+Escalation and update posts wait for the answer, so the tool knows whether
+they arrived. Every other post is fire-and-forget: delivery failures are
+logged as WARN and never block request ingestion or decisions.
 
 | Variable | Default | Description |
 |---|---|---|
 | `WEBHOOK_URL` | — | Webhook URL to POST to on each new request and each decision. Blank = disabled |
 | `WEBHOOK_FORMAT` | `generic` | Payload format: `generic`, `slack`, or `teams` |
-| `WEBHOOK_NOTIFY_LIFECYCLE` | `true` | Also notify on JIT lifecycle events: **`access.revoked`** when a time-bound grant expires, and **`access.reopened`** when a re-requestable app becomes requestable again. `false` = those events stay in the audit trail and web UI only |
+| `WEBHOOK_NOTIFY_LIFECYCLE` | `true` | Also notify on JIT lifecycle events: **`access.revoked`** when a time-bound grant expires, and **`access.reopened`** when a re-requestable app becomes requestable again. `false` = those events stay in the audit trail and web UI only. It also mutes the `request.escalated` nudge to the channel; the escalation stage still advances |
 
 The three formats:
 
@@ -484,20 +504,20 @@ The three formats:
   scripts, or webhook.site testing. New request (`request.created`):
 
   ```json
-  {"event":"request.created","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","operation":"activation","receivedDate":"2026-07-03T08:11:43Z"}
+  {"event":"request.created","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","requester":"user 123456","operation":"activation","receivedDate":"2026-07-03T08:11:43Z"}
   ```
 
-  Decision (`request.decided`) — an admin decision:
+  Decision (`request.decided`), made by a signed-in Admin or Approver:
 
   ```json
-  {"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","decision":"approved","decidedBy":"dean","decidedDate":"2026-07-03T18:00:00Z"}
+  {"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","requester":"user 123456","decision":"approved","permanent":true,"accessTtlMinutes":null,"reRequestable":null,"decidedBy":"approver1","decidedDate":"2026-07-03T18:00:00Z"}
   ```
 
   and an auto-rule decision (`decidedBy` is the literal
   `auto-approval-rule`, and `rule` carries the rule number):
 
   ```json
-  {"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","decision":"rejected","decidedBy":"auto-approval-rule","rule":"#7","decidedDate":"2026-07-03T18:00:00Z"}
+  {"event":"request.decided","requestId":"8ab7df4b-...","resourceName":"Example App (SAML)","userId":"123456","requester":"user 123456","decision":"rejected","permanent":false,"accessTtlMinutes":null,"reRequestable":null,"decidedBy":"auto-approval-rule","rule":"#7","decidedDate":"2026-07-03T18:00:00Z"}
   ```
 
 - **`slack`** — Slack Incoming Webhook payload (create one under your Slack
@@ -508,17 +528,19 @@ The three formats:
   {"text":"New access request: Example App (SAML) requested by user 123456 — approve or reject in the Access Approval Tool."}
   ```
 
-  Decisions — admin and auto-rule:
+  Decisions, by an Admin or Approver and by an auto-rule:
 
   ```json
-  {"text":"Approved by dean: Example App (SAML) (user 123456)"}
+  {"text":"Approved by approver1: Example App (SAML) (user 123456) — permanent access"}
   ```
 
   ```json
-  {"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456)"}
+  {"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456) — temporary: the user may request again"}
   ```
 
-- **`teams`** — same `text` payloads for a Microsoft Teams channel workflow.
+- **`teams`** — the same text, wrapped in an Adaptive Card message envelope:
+  a `"type":"message"` body with one Adaptive Card attachment. That is the
+  shape a Microsoft Teams channel workflow accepts.
   Create it from the **Workflows** app using the *"Send Webhook Alerts to a
   Channel"* template, then **Copy webhook link** — the URL is on
   `*.environment.api.powerplatform.com`. (The older `webhook.office.com`
@@ -543,9 +565,9 @@ login, so no inbound endpoint, shared secret, or approver map is needed.
 
 ### Actionable Slack approvals
 
-With `WEBHOOK_FORMAT=slack`, the new-request notification can be an
-**interactive** message — an access-duration menu plus Approve/Reject buttons —
-so approvers decide from Slack. Full walkthrough:
+With `WEBHOOK_FORMAT=slack`, the new-request notification can carry
+Approve, Reject and Open buttons. Each one opens the request in this tool.
+The approver signs in there, picks the access duration and decides. Full walkthrough:
 [Actionable Slack Approvals](slack-approvals.md).
 
 | Variable | Default | Purpose |

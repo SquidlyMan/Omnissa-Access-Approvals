@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Renders the published documents from their markdown source.
 #
-#   ./build.sh            # both documents
-#   ./build.sh blog-post  # just one
+#   ./build.sh            # every document, the brief, then the slide check
+#   ./build.sh blog-post  # one document
+#   ./build.sh brief      # only the product brief
 #
 # Outputs HTML (self-contained), PDF (WeasyPrint) and DOCX (pandoc) into out/.
 # Markdown is the single source; nothing is edited in the rendered files.

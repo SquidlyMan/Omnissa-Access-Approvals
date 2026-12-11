@@ -16,14 +16,14 @@ import java.security.MessageDigest;
 import java.util.Base64;
 
 /**
- * Optional HTTP Basic auth on the inbound Omnissa Access callout endpoint
- * (POST /api/approvals/new). Only active when omnissa.api.username is set —
- * otherwise the endpoint stays open, matching prior behavior.
+ * HTTP Basic auth on the inbound Omnissa Access callout endpoint,
+ * POST /api/approvals/new. Startup is refused when a tenant is named without
+ * omnissa.api.username, unless omnissa.api.allow-unauthenticated is true.
  *
- * Registered via FilterRegistrationBean at HIGHEST_PRECEDENCE so it runs
- * before the Spring Security chain (which permits the endpoint). OPTIONS
- * requests are always allowed through: Omnissa Access probes with an
- * unauthenticated OPTIONS when the approvals settings are saved.
+ * Registered via FilterRegistrationBean at HIGHEST_PRECEDENCE + 2 so it runs
+ * before the Spring Security chain, which permits the endpoint. OPTIONS
+ * probes are challenged too unless omnissa.api.challenge-options is false.
+ * The challenge is what makes Access send credentials.
  */
 public class ApiBasicAuthFilter implements Filter {
 

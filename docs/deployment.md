@@ -19,7 +19,7 @@ You put your own TLS-terminating reverse proxy in front of it.
 - **Configuration**: everything is environment variables. See the
   [configuration reference](configuration.md).
 
-### Pull from GHCR (once published)
+### Pull from GHCR
 
 ```bash
 docker pull ghcr.io/squidlyman/omnissa-access-approvals:latest
@@ -119,8 +119,8 @@ The repository also ships ready-made Docker Compose files:
 | `docker-compose-standalone.yml` | App terminates TLS itself with your PKCS12 keystore; plain port 80 redirects to HTTPS (it served the application in the clear before 1.23.5) |
 | `docker-compose-proxy.yml` | App only, plain HTTP 8081 — you bring the reverse proxy |
 
-Verify with `curl http://<host>:8081/actuator/health` — it should return
-`{"status":"UP"}`.
+Verify with `curl http://<host>:8081/actuator/health`. It should return
+`{"groups":["liveness","readiness"],"status":"UP"}`.
 
 ## Reverse Proxy Requirements
 
@@ -188,6 +188,12 @@ With **Nginx Proxy Manager**, create a proxy host pointing at
 `http://<host>:8081`, select your certificate, and add the
 `/api/approvals/stream` settings as a *Custom Location* if live updates
 stall.
+
+Nginx Proxy Manager faces the internet, so keep its image current. The
+`jc21/nginx-proxy-manager:2.17.1` tag was rebuilt on OpenResty 1.31.9.1 to
+fix CVE-2026-118899, a denial of service when nginx reads a request body over
+TLS 1.3. If you already run 2.17.1, pull the tag again and recreate the NPM
+container.
 
 ### Restrict the proxy to known paths
 
@@ -279,6 +285,15 @@ sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh
 # first run creates the env file and stops — edit it, then re-run
 ```
 
+The LAN-only rule admits one subnet. deploy.sh takes it from the host's LAN address and assumes a /24. On a larger network, set `LAN_SUBNET` before running deploy.sh. Set `LAN_IP` too if you want the address pinned.
+
+```bash
+sudo tee /media/ZIMARAID/omnissa-approvals/deploy.conf <<'EOF'
+LAN_IP=192.168.1.50
+LAN_SUBNET=192.168.0.0/16
+EOF
+```
+
 **Updates:** approve a version in the console and the host-side updater
 applies it, or run `deploy.sh <version>` — see
 [Approved Updates](#approved-updates-the-updater) below. The image is pinned
@@ -349,9 +364,10 @@ Two health signals, deliberately separate:
 | `/api/health/deps` | public | Aggregate dependency status: `UP` / `DEGRADED` / `DOWN` |
 | `/api/health/dependencies` | session | Per-component detail |
 
-`/actuator/health` ignores dependencies on purpose: Docker, `deploy.sh`, CasaOS
-and the UAG all consume it, and **CasaOS recreates the container** when it
-fails. An Omnissa Access outage must not restart a healthy service.
+`/actuator/health` ignores dependencies on purpose: Docker, `deploy.sh`, the
+host updater and the UAG all consume it. If it failed, the updater would roll
+back a good release and the UAG would take the backend out of rotation. An
+Omnissa Access outage must not do either to a healthy service.
 
 Point the **UAG health monitor** and the **Docker health check** at
 `/actuator/health`. Point **Uptime Kuma** at both — an HTTP monitor on
@@ -376,7 +392,7 @@ Only two things are not reproducible from GHCR and git:
   the chat webhook URL, SMTP credentials.
 
 [`deploy/zimacube/backup.sh`](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/deploy/zimacube/backup.sh) archives both (plus
-the compose `.env` and a manifest recording the running image digest) to
+the compose `.env` and a manifest recording the running image tag and its local image ID) to
 `/media/ZIMARAID/Backups/OmnissaApprovals/`.
 
 ```bash
@@ -526,7 +542,20 @@ return trip to you (`deploy.sh <previous version>`).
 
 Only the *installation* is ZimaCube-specific. `update.sh` runs on any Linux
 host with `docker compose`, `curl`, `flock` and `sh`, and the two systemd
-units are ordinary path/service units. On such a host, from a checkout:
+units are ordinary path/service units. The compose file has to meet three
+conditions. The repository's root compose files do not meet them as shipped:
+
+- The service pulls the published image. Replace `build: .` with
+  `image: ghcr.io/squidlyman/omnissa-access-approvals:<version>`, using a full
+  version. The updater rewrites that line and fails when it is missing.
+- The container is named `omnissa-approvals`. Add
+  `container_name: omnissa-approvals` to the service.
+- The updater can reach the app. It checks `http://<LAN address>:8081`, which
+  the Caddy and standalone files do not publish. With those, set
+  `OMNISSA_UPDATE_HEALTH_URL` in `omnissa-approvals-update.service` to a base
+  URL that reaches the app, with no path.
+
+On such a host, from a checkout:
 
 ```bash
 sudo sh deploy/updater/install.sh
@@ -593,8 +622,8 @@ The pin lives on the `image:` line of whichever compose file owns the container
 it from `OMNISSA_IMAGE_TAG` in the adjacent `.env`; `deploy.sh <version>` sets
 both. The registry carries exactly three kinds of tag: `N.N.N`, published once
 from a `v*` git tag and never moved; `latest`, re-pointed by the same tag so
-it always means the newest release; and a commit sha from every push to
-`main`, which nobody installs from. There is no `N.N` tag to pin to any more.
+it always means the newest release; and a `sha-<commit>` tag from every
+build, which nobody installs from. There is no `N.N` tag to pin to any more.
 
 Every tag is a multi-platform image — `linux/amd64` and `linux/arm64`, each
 built natively — so an Apple Silicon Mac, a Raspberry Pi-class box or an ARM
@@ -624,7 +653,7 @@ mount alone does not apply anything: something on the host has to be watching
 it — `deploy.sh` installs that on the ZimaCube, `deploy/updater/install.sh` on
 any other systemd host (see [above](#the-updater-on-other-docker-hosts)).
 
-Two files live there, both written for the other side to read:
+Four files live there:
 
 | File | Written by | Meaning |
 |---|---|---|

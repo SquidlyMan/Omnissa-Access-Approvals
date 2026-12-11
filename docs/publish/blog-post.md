@@ -220,10 +220,15 @@ the Access cloud does the POSTing. The admin UI can stay on your LAN.
 ```bash
 docker pull ghcr.io/squidlyman/omnissa-access-approvals:latest
 
+# On a Linux host the data directory must belong to the container's user.
+mkdir -p ./data
+sudo chown 10001:10001 ./data
+
 docker run -d --name omnissa-approvals -p 8081:8081 \
   --env-file ./omnissa-approvals.env \
   -v ./data:/app/data \
   --restart unless-stopped \
+  --stop-timeout 15 \
   ghcr.io/squidlyman/omnissa-access-approvals:latest
 ```
 

@@ -244,7 +244,7 @@ function ApproveDialog({ view, onClose, onApproved }: {
         {!view.controlDirectoryMounted && (
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             The control directory is not mounted, so the host cannot see approvals. Add the
-            <code className="mx-1 px-1 rounded bg-red-100">/app/control</code> mount to the compose file and restart.
+            <code className="mx-1 px-1 rounded bg-red-100">/app/control</code> mount to the compose file and recreate the container.
           </div>
         )}
 

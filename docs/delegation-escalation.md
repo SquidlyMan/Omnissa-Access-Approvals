@@ -30,6 +30,8 @@ has never heard of.
 Consequences of that rule, all intentional:
 
 - The Review button stays available to every approver, whoever holds the request.
+- A claim never narrows who may decide. Only an [approval chain](approval-chains.md)
+  stage does that, and admins can still decide any stage.
 - Claiming does **not** steal a claim somebody else holds (you get a clear
   conflict instead).
 - **Any** approver may release **any** claim, so a request is never welded to
@@ -102,9 +104,9 @@ usual case — escalates every stale request.
 
 **Escalate now** on the request detail page skips the remaining timer. It is not
 a demo convenience: escalation is otherwise unobservable until it fires, so this
-is the only way an administrator can confirm a rule is wired up correctly
+is the only way an admin or approver can confirm a rule is wired up correctly
 without waiting. It advances the same counter the timed sweep uses, so the timed
-stage never re-fires, and it is audited with the administrator as the actor and
+stage never re-fires, and it is audited with the person who pressed it as the actor and
 wording that says the timer had *not* elapsed — the trail must never imply a
 timer fired when a human pressed a button.
 
@@ -122,8 +124,9 @@ distinguishes a lapse from somebody manually releasing it.
 Escalation runs on **its own thread pool**, separate from the sweeps that expire
 time-bound access.
 
-This is the only job in the tool with a dedicated pool, and it earns it. Every
-other scheduled job shares one thread, and escalation is the first that must
+Escalation was the first job in the tool to get a dedicated pool, and it earns it.
+The update check followed in 1.22.0. Every other scheduled job shares one
+thread, and escalation is the first that must
 make answer-bearing network calls — resolving the approver pool over SCIM and
 pushing notifications — while needing the result synchronously so a failed
 delivery can be retried rather than recorded as a summons that never happened.
@@ -153,5 +156,7 @@ Each carries its own colour in the trail, alongside the two written by
 - **No second escalation stage.** The counter supports one today.
 - **No email escalation.** Deliberately deferred — see the note in
   `docs/design/51-delegation-escalation.md`.
-- **No per-stage escalation inside an approval chain.** A stuck chain stage is
-  covered only by the whole-request expiry rule.
+- **No per-stage escalation inside an approval chain.** A stuck chained
+  request is treated like any other pending request. If the expiry rule has an
+  escalation interval, the request escalates once, not once per stage. After
+  that only the whole-request expiry rule covers it.
