@@ -19,13 +19,13 @@ class GroupClaimZipTest {
     @Test
     void pairsNamesWithIdsByIndex() {
         List<Map<String, Object>> groups = AuthController.zipGroups(
-                List.of("Dean Only", "IT Admins@flamenet.local"),
+                List.of("Finance Approvers", "IT Admins@example.local"),
                 List.of("9f001b51-22f8-42da-b131-ae3fca4de23a", "a41f87a0-282b-4a10-acc8-3c08951bd82f"));
 
         assertEquals(2, groups.size());
-        assertEquals("Dean Only", groups.get(0).get("name"));
+        assertEquals("Finance Approvers", groups.get(0).get("name"));
         assertEquals("9f001b51-22f8-42da-b131-ae3fca4de23a", groups.get(0).get("id"));
-        assertEquals("IT Admins@flamenet.local", groups.get(1).get("name"));
+        assertEquals("IT Admins@example.local", groups.get(1).get("name"));
     }
 
     @Test
