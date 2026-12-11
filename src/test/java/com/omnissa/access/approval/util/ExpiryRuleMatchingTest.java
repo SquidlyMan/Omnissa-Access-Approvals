@@ -101,7 +101,7 @@ class ExpiryRuleMatchingTest {
     void aRequestWithNoGroupsDoesNotMatchAGroupScopedRule() {
         AutoRule rule = expiryRule(null, "Contractors");
         CalloutRequest request = new CalloutRequest(CalloutOperation.activation, "req-1",
-                "uuid-1", "Any App", "751802", null, null, null, null, null, null);
+                "uuid-1", "Any App", "100234", null, null, null, null, null, null);
 
         assertFalse(engine.matchesExpiryRule(rule, request),
                 "Absent attributes must not be read as a wildcard.");
@@ -121,6 +121,6 @@ class ExpiryRuleMatchingTest {
         HashMap<String, List<String>> attributes = new HashMap<>();
         attributes.put("groupNames", List.of(group));
         return new CalloutRequest(CalloutOperation.activation, "req-1", "uuid-1",
-                resourceName, "751802", attributes, null, null, null, null, null);
+                resourceName, "100234", attributes, null, null, null, null, null);
     }
 }

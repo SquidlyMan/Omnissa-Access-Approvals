@@ -52,7 +52,7 @@ class BulkDecisionTest {
 
     private static String callout(String requestId) {
         return """
-                {"operation":"activation","requestId":"%s","userName":"dean@flaming.ws",
+                {"operation":"activation","requestId":"%s","userName":"jane.doe@example.com",
                  "resourceName":"Payroll","resourceType":"WEB_APP"}
                 """.formatted(requestId);
     }

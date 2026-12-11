@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LoginThrottleTest {
 
-    private static final String IP = "10.88.88.50";
+    private static final String IP = "192.168.1.50";
     private LoginThrottle throttle;
 
     @BeforeEach
@@ -78,7 +78,7 @@ class LoginThrottleTest {
             throttle.recordFailure("203.0.113." + attacker, "admin");
         }
 
-        String cleanIp = "10.88.88.99";
+        String cleanIp = "192.168.1.99";
         assertFalse(throttle.shouldReject(cleanIp),
                 "the real admin from a clean address must still be able to sign in");
         assertTrue(throttle.delayMillis(cleanIp, "admin") <= LoginThrottle.MAX_USERNAME_DELAY_MILLIS,
@@ -103,7 +103,7 @@ class LoginThrottleTest {
         for (int i = 0; i < 10; i++) {
             throttle.recordFailure("203.0.113.7", "Admin");
         }
-        assertTrue(throttle.delayMillis("10.88.88.99", "admin") > 0,
+        assertTrue(throttle.delayMillis("192.168.1.99", "admin") > 0,
                 "varying the case must not reset the counter");
     }
 
@@ -119,6 +119,6 @@ class LoginThrottleTest {
         for (int i = 0; i < 10; i++) {
             throttle.recordFailure("203.0.113.1", "dean");
         }
-        assertEquals(0, throttle.delayMillis("10.88.88.77", "someone-else"));
+        assertEquals(0, throttle.delayMillis("192.168.1.77", "someone-else"));
     }
 }

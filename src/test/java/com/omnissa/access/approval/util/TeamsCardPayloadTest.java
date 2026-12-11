@@ -30,10 +30,10 @@ class TeamsCardPayloadTest {
 
     private CalloutRequest request() {
         HashMap<String, List<String>> attrs = new HashMap<>();
-        attrs.put("firstName", List.of("Dean"));
-        attrs.put("lastName", List.of("Flaming"));
+        attrs.put("firstName", List.of("Jane"));
+        attrs.put("lastName", List.of("Doe"));
         return new CalloutRequest(CalloutOperation.activation, "req-123", "app-uuid",
-                "I Am Showcase (Access)", "751802", attrs, null, null, null, null, null);
+                "I Am Showcase (Access)", "100234", attrs, null, null, null, null, null);
     }
 
     private WebhookNotifier notifier(String baseUrl) {
@@ -74,8 +74,8 @@ class TeamsCardPayloadTest {
     @Test
     void namesTheRequesterRatherThanTheNumericId() throws Exception {
         String json = serialized(notifier(BASE).buildTeamsActionableCard(request()));
-        assertTrue(json.contains("Dean Flaming"), json);
-        assertFalse(json.contains("751802"), json);
+        assertTrue(json.contains("Jane Doe"), json);
+        assertFalse(json.contains("100234"), json);
     }
 
     @Test
@@ -115,7 +115,7 @@ class TeamsCardPayloadTest {
         CalloutRequest request = request();
 
         for (Map<String, Object> payload : List.of(
-                notifier.buildDecisionPayload(request, false, "dean@flaming.ws", null),
+                notifier.buildDecisionPayload(request, false, "jane.doe@example.com", null),
                 notifier.buildRevokedPayload(request),
                 notifier.buildReopenedPayload(request),
                 notifier.buildNewRequestPayload(request))) {
@@ -131,9 +131,9 @@ class TeamsCardPayloadTest {
     @Test
     void decisionCardCarriesTheAttribution() {
         Map<String, Object> payload =
-                notifier("https://approvals.example.com").buildDecisionPayload(request(), false, "dean@flaming.ws", null);
+                notifier("https://approvals.example.com").buildDecisionPayload(request(), false, "jane.doe@example.com", null);
 
-        assertTrue(payload.toString().contains("Rejected by dean@flaming.ws"), payload.toString());
+        assertTrue(payload.toString().contains("Rejected by jane.doe@example.com"), payload.toString());
         assertTrue(payload.toString().contains("I Am Showcase"), payload.toString());
     }
 

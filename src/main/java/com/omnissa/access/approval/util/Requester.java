@@ -37,7 +37,7 @@ public record Requester(String id, String name, String email) {
     }
 
     /**
-     * Display form: {@code "Dean Flaming (dean@flaming.ws) · 751802"}, degrading
+     * Display form: {@code "Jane Doe (jane.doe@example.com) · 100234"}, degrading
      * to whichever parts are known — an audit entry should never read as a bare
      * number when a name was available.
      */

@@ -25,14 +25,14 @@ class EntitlementsRevokeMatchTest {
     /** Mirrors the real listing: subjectId + name (userName) + displayName (email). */
     private static final String LISTING = """
         {"items":[
-          {"subjectType":"USERS","subjectId":"scim-dean","name":"dean","displayName":"dean@flaming.ws"},
-          {"subjectType":"USERS","subjectId":"scim-amy","name":"amy","displayName":"amy@flaming.ws"}
+          {"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe","displayName":"jane.doe@example.com"},
+          {"subjectType":"USERS","subjectId":"scim-amy","name":"amy","displayName":"amy@example.com"}
         ]}""";
 
     @Test
     void matchesByEmail() throws Exception {
-        assertEquals("scim-dean",
-                EntitlementsInterfaceImpl.matchSubjectId(items(LISTING), "dean@flaming.ws", null));
+        assertEquals("scim-jdoe",
+                EntitlementsInterfaceImpl.matchSubjectId(items(LISTING), "jane.doe@example.com", null));
     }
 
     @Test
@@ -43,8 +43,8 @@ class EntitlementsRevokeMatchTest {
 
     @Test
     void matchIsCaseInsensitive() throws Exception {
-        assertEquals("scim-dean",
-                EntitlementsInterfaceImpl.matchSubjectId(items(LISTING), "DEAN@FLAMING.WS", null));
+        assertEquals("scim-jdoe",
+                EntitlementsInterfaceImpl.matchSubjectId(items(LISTING), "JANE.DOE@EXAMPLE.COM", null));
     }
 
     @Test
@@ -67,10 +67,10 @@ class EntitlementsRevokeMatchTest {
         // and the callout carries no email/userName. The sole USERS subject wins.
         String groupPlusExcludedUser = """
             {"items":[
-              {"subjectType":"GROUPS","subjectId":"grp-dean-only","name":"Dean Only","displayName":"Dean Only"},
-              {"subjectType":"USERS","subjectId":"scim-dean","name":"dean","displayName":"dean@flaming.ws","negative":true}
+              {"subjectType":"GROUPS","subjectId":"grp-finance-approvers","name":"Finance Approvers","displayName":"Finance Approvers"},
+              {"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe","displayName":"jane.doe@example.com","negative":true}
             ]}""";
-        assertEquals("scim-dean",
+        assertEquals("scim-jdoe",
                 EntitlementsInterfaceImpl.matchSubjectId(items(groupPlusExcludedUser), null, null));
     }
 
@@ -78,13 +78,13 @@ class EntitlementsRevokeMatchTest {
     void detectsDirectVsGroupAssignment() throws Exception {
         // Positive USERS entry → directly assigned (USER); its absence → GROUP.
         String direct = """
-            {"items":[{"subjectType":"USERS","subjectId":"scim-dean","name":"dean","displayName":"dean@flaming.ws"}]}""";
-        assertTrue(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(direct), "scim-dean"));
-        assertFalse(EntitlementsInterfaceImpl.hasNegativeUserEntry(items(direct), "scim-dean"));
+            {"items":[{"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe","displayName":"jane.doe@example.com"}]}""";
+        assertTrue(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(direct), "scim-jdoe"));
+        assertFalse(EntitlementsInterfaceImpl.hasNegativeUserEntry(items(direct), "scim-jdoe"));
 
         String groupOnly = """
             {"items":[{"subjectType":"GROUPS","subjectId":"grp","name":"g","displayName":"g"}]}""";
-        assertFalse(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(groupOnly), "scim-dean"));
+        assertFalse(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(groupOnly), "scim-jdoe"));
     }
 
     @Test
@@ -92,21 +92,21 @@ class EntitlementsRevokeMatchTest {
         // Captured at grant time so a restore re-creates the original assignment
         // instead of silently converting an Automatic user to User-Activated.
         String automatic = """
-            {"items":[{"subjectType":"USERS","subjectId":"scim-dean","name":"dean",
-                       "displayName":"dean@flaming.ws","activationPolicy":"AUTOMATIC"}]}""";
+            {"items":[{"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe",
+                       "displayName":"jane.doe@example.com","activationPolicy":"AUTOMATIC"}]}""";
         assertEquals("AUTOMATIC",
-                EntitlementsInterfaceImpl.userActivationPolicy(items(automatic), "scim-dean"));
+                EntitlementsInterfaceImpl.userActivationPolicy(items(automatic), "scim-jdoe"));
 
         // An exclusion entry is not the user's real assignment — ignore it.
         String excluded = """
-            {"items":[{"subjectType":"USERS","subjectId":"scim-dean","name":"dean",
-                       "displayName":"dean@flaming.ws","activationPolicy":"USER_ACTIVATED","negative":true}]}""";
-        assertNull(EntitlementsInterfaceImpl.userActivationPolicy(items(excluded), "scim-dean"));
+            {"items":[{"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe",
+                       "displayName":"jane.doe@example.com","activationPolicy":"USER_ACTIVATED","negative":true}]}""";
+        assertNull(EntitlementsInterfaceImpl.userActivationPolicy(items(excluded), "scim-jdoe"));
 
         // Group-only listing: nothing to read for this user.
         String groupOnly = """
             {"items":[{"subjectType":"GROUPS","subjectId":"grp","name":"g","displayName":"g"}]}""";
-        assertNull(EntitlementsInterfaceImpl.userActivationPolicy(items(groupOnly), "scim-dean"));
+        assertNull(EntitlementsInterfaceImpl.userActivationPolicy(items(groupOnly), "scim-jdoe"));
     }
 
     @Test
@@ -115,10 +115,10 @@ class EntitlementsRevokeMatchTest {
         String excluded = """
             {"items":[
               {"subjectType":"GROUPS","subjectId":"grp","name":"g","displayName":"g"},
-              {"subjectType":"USERS","subjectId":"scim-dean","name":"dean","displayName":"dean@flaming.ws","negative":true}
+              {"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe","displayName":"jane.doe@example.com","negative":true}
             ]}""";
-        assertTrue(EntitlementsInterfaceImpl.hasNegativeUserEntry(items(excluded), "scim-dean"));
-        assertFalse(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(excluded), "scim-dean"));
+        assertTrue(EntitlementsInterfaceImpl.hasNegativeUserEntry(items(excluded), "scim-jdoe"));
+        assertFalse(EntitlementsInterfaceImpl.hasPositiveUserEntry(items(excluded), "scim-jdoe"));
     }
 
     @Test
@@ -135,8 +135,8 @@ class EntitlementsRevokeMatchTest {
 
     @Test
     void emptyOrMissingItemsReturnsNull() throws Exception {
-        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items("{\"items\":[]}"), "dean@flaming.ws", "dean"));
-        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items("{}"), "dean@flaming.ws", "dean"));
+        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items("{\"items\":[]}"), "jane.doe@example.com", "jdoe"));
+        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items("{}"), "jane.doe@example.com", "jdoe"));
     }
 
     @Test
@@ -145,13 +145,13 @@ class EntitlementsRevokeMatchTest {
         String withGroup = """
             {"items":[
               {"subjectType":"GROUPS","subjectId":"grp-1","name":"admins","displayName":"Admins"},
-              {"subjectType":"USERS","subjectId":"scim-dean","name":"dean","displayName":"dean@flaming.ws"}
+              {"subjectType":"USERS","subjectId":"scim-jdoe","name":"jdoe","displayName":"jane.doe@example.com"}
             ]}""";
-        assertEquals("scim-dean",
-                EntitlementsInterfaceImpl.matchSubjectId(items(withGroup), "dean@flaming.ws", null));
+        assertEquals("scim-jdoe",
+                EntitlementsInterfaceImpl.matchSubjectId(items(withGroup), "jane.doe@example.com", null));
         // Sole entry is a group → no user to match.
         String onlyGroup = """
             {"items":[{"subjectType":"GROUPS","subjectId":"grp-1","name":"admins","displayName":"Admins"}]}""";
-        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items(onlyGroup), "dean@flaming.ws", "dean"));
+        assertNull(EntitlementsInterfaceImpl.matchSubjectId(items(onlyGroup), "jane.doe@example.com", "jdoe"));
     }
 }

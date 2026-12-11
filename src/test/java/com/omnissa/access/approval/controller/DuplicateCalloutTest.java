@@ -49,7 +49,7 @@ class DuplicateCalloutTest {
     private static final String REQUEST_ID = "7ba57285-de3a-4b02-be87-f7a6866d2855";
 
     private static final String CALLOUT = """
-            {"operation":"activation","requestId":"%s","userName":"dean@flaming.ws",
+            {"operation":"activation","requestId":"%s","userName":"jane.doe@example.com",
              "resourceName":"I Am Showcase (Access)","resourceType":"WEB_APP"}
             """.formatted(REQUEST_ID);
 
@@ -107,7 +107,7 @@ class DuplicateCalloutTest {
             // Fields are final, so the JsonCreator constructor is the only way in.
             CalloutRequest row = new CalloutRequest(
                     com.omnissa.access.approval.model.CalloutOperation.activation,
-                    REQUEST_ID, "uuid-1", "I Am Showcase (Access)", "dean@flaming.ws",
+                    REQUEST_ID, "uuid-1", "I Am Showcase (Access)", "jane.doe@example.com",
                     null, null, null, null, null, null);
             row.setState("pending");
             repository.save(row);
