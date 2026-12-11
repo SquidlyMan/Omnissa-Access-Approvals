@@ -35,8 +35,8 @@ class SlackActionablePayloadTest {
 
     private CalloutRequest request() {
         HashMap<String, List<String>> attrs = new HashMap<>();
-        attrs.put("firstName", List.of("Dean"));
-        attrs.put("lastName", List.of("Flaming"));
+        attrs.put("firstName", List.of("Jane"));
+        attrs.put("lastName", List.of("Doe"));
         attrs.put("email", List.of("jane.doe@example.com"));
         return new CalloutRequest(CalloutOperation.activation, "req-123", "app-uuid",
                 "I Am Showcase (Access)", "100234", attrs, null, null, null, null, null);
@@ -72,7 +72,7 @@ class SlackActionablePayloadTest {
         assertTrue(json.contains("\"blocks\""), "serialized body must contain blocks: " + json);
 
         // Requester humanized, not the numeric id.
-        assertTrue(json.contains("Dean Flaming"), "requester should be humanized: " + json);
+        assertTrue(json.contains("Jane Doe"), "requester should be humanized: " + json);
     }
 
     @Test

@@ -19,8 +19,8 @@ class WebhookPayloadTest {
     /** A request carrying the identity attributes Omnissa Access actually sends. */
     private static CalloutRequest requestWithIdentity() {
         java.util.HashMap<String, java.util.List<String>> attrs = new java.util.HashMap<>();
-        attrs.put("firstName", java.util.List.of("Dean"));
-        attrs.put("lastName", java.util.List.of("Flaming"));
+        attrs.put("firstName", java.util.List.of("Jane"));
+        attrs.put("lastName", java.util.List.of("Doe"));
         attrs.put("email", java.util.List.of("jane.doe@example.com"));
         return new CalloutRequest(CalloutOperation.activation, "req-42", "uuid-9",
                 "Salesforce", "100234", attrs, null, null, null, null, null);
@@ -121,11 +121,11 @@ class WebhookPayloadTest {
     void chatPayloadsNameTheRequesterInsteadOfNumericId() {
         CalloutRequest req = requestWithIdentity();
         assertThat((String) notifier("slack").buildNewRequestPayload(req).get("text"))
-                .contains("Dean Flaming").doesNotContain("100234");
+                .contains("Jane Doe").doesNotContain("100234");
         assertThat((String) notifier("slack").buildDecisionPayload(req, true, "alice", null).get("text"))
-                .contains("Dean Flaming").doesNotContain("100234");
+                .contains("Jane Doe").doesNotContain("100234");
         assertThat((String) notifier("slack").buildExpiredPayload(req).get("text"))
-                .contains("Dean Flaming").doesNotContain("100234");
+                .contains("Jane Doe").doesNotContain("100234");
     }
 
     @Test
@@ -133,11 +133,11 @@ class WebhookPayloadTest {
         // userId is kept for existing consumers; requester is additive.
         CalloutRequest req = requestWithIdentity();
         assertThat(notifier("generic").buildNewRequestPayload(req))
-                .containsEntry("userId", "100234").containsEntry("requester", "Dean Flaming");
+                .containsEntry("userId", "100234").containsEntry("requester", "Jane Doe");
         assertThat(notifier("generic").buildDecisionPayload(req, true, "alice", null))
-                .containsEntry("requester", "Dean Flaming");
+                .containsEntry("requester", "Jane Doe");
         assertThat(notifier("generic").buildExpiredPayload(req))
-                .containsEntry("requester", "Dean Flaming");
+                .containsEntry("requester", "Jane Doe");
     }
 
     @Test
@@ -179,7 +179,7 @@ class WebhookPayloadTest {
     void slackRevokedTextNamesRequesterAndTtl() {
         String text = (String) notifier("slack").buildRevokedPayload(timedGrant(true)).get("text");
         assertThat(text).contains("Access expired").contains("Salesforce")
-                .contains("Dean Flaming").contains("5 min")
+                .contains("Jane Doe").contains("5 min")
                 .contains("requestable again");
     }
 
@@ -194,7 +194,7 @@ class WebhookPayloadTest {
         Map<String, Object> p = notifier("generic").buildRevokedPayload(timedGrant(true));
         assertThat(p).containsEntry("event", "access.revoked")
                 .containsEntry("resourceName", "Salesforce")
-                .containsEntry("requester", "Dean Flaming")
+                .containsEntry("requester", "Jane Doe")
                 .containsEntry("accessTtlMinutes", 5)
                 .containsEntry("reRequestable", true);
         assertThat(p).containsKey("revokedDate");
@@ -203,11 +203,11 @@ class WebhookPayloadTest {
     @Test
     void reopenedPayloads() {
         String text = (String) notifier("slack").buildReopenedPayload(timedGrant(true)).get("text");
-        assertThat(text).contains("requestable again").contains("Dean Flaming").contains("Salesforce");
+        assertThat(text).contains("requestable again").contains("Jane Doe").contains("Salesforce");
 
         Map<String, Object> p = notifier("generic").buildReopenedPayload(timedGrant(true));
         assertThat(p).containsEntry("event", "access.reopened")
-                .containsEntry("requester", "Dean Flaming");
+                .containsEntry("requester", "Jane Doe");
         assertThat(p).containsKey("reopenedDate");
     }
 

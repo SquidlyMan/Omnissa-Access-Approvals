@@ -30,8 +30,8 @@ class TeamsCardPayloadTest {
 
     private CalloutRequest request() {
         HashMap<String, List<String>> attrs = new HashMap<>();
-        attrs.put("firstName", List.of("Dean"));
-        attrs.put("lastName", List.of("Flaming"));
+        attrs.put("firstName", List.of("Jane"));
+        attrs.put("lastName", List.of("Doe"));
         return new CalloutRequest(CalloutOperation.activation, "req-123", "app-uuid",
                 "I Am Showcase (Access)", "100234", attrs, null, null, null, null, null);
     }
@@ -74,7 +74,7 @@ class TeamsCardPayloadTest {
     @Test
     void namesTheRequesterRatherThanTheNumericId() throws Exception {
         String json = serialized(notifier(BASE).buildTeamsActionableCard(request()));
-        assertTrue(json.contains("Dean Flaming"), json);
+        assertTrue(json.contains("Jane Doe"), json);
         assertFalse(json.contains("100234"), json);
     }
 

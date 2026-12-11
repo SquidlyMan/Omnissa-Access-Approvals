@@ -36,18 +36,18 @@ class RequesterTest {
     @Test
     void prefersFullNameAndKeepsEmailAndId() {
         Requester r = Requester.from(request(
-                attrs("firstName", "Dean", "lastName", "Flaming", "email", "jane.doe@example.com"), "100234"));
+                attrs("firstName", "Jane", "lastName", "Doe", "email", "jane.doe@example.com"), "100234"));
 
-        assertEquals("Dean Flaming", r.name());
+        assertEquals("Jane Doe", r.name());
         assertEquals("jane.doe@example.com", r.email());
         assertEquals("100234", r.id());
-        assertEquals("Dean Flaming (jane.doe@example.com) · 100234", r.label());
+        assertEquals("Jane Doe (jane.doe@example.com) · 100234", r.label());
     }
 
     @Test
     void fallsBackToUserNameThenEmail() {
-        Requester withUserName = Requester.from(request(attrs("userName", "dean"), "100234"));
-        assertEquals("dean", withUserName.name());
+        Requester withUserName = Requester.from(request(attrs("userName", "jdoe"), "100234"));
+        assertEquals("jdoe", withUserName.name());
 
         Requester emailOnly = Requester.from(request(attrs("email", "jane.doe@example.com"), "100234"));
         assertNull(emailOnly.name());
