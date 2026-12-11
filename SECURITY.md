@@ -177,7 +177,8 @@ with no rate limiting of any kind.
 ## Hardening Options
 
 - `OMNISSA_API_USERNAME` / `OMNISSA_API_PASSWORD` — the HTTP Basic pair for
-  the callout endpoint. Required once `OMNISSA_BOOTSTRAP_URL` names a tenant.
+  the callout endpoint. Required once a tenant is named, in
+  `OMNISSA_BOOTSTRAP_URL` or saved through `/api/config/server`.
   Enter the same pair under **Settings > Approvals** in Omnissa Access, then
   save there. Use a long random password. One under 16 characters is reported
   as weak in the log at startup and every hour.

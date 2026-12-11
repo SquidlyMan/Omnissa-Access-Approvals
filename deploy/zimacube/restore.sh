@@ -13,9 +13,9 @@ set -eu
 
 ARCHIVE="${1:-}"
 APP_DIR="${APP_DIR:-/media/ZIMARAID/omnissa-approvals}"
-COMPOSE="$APP_DIR/src/deploy/zimacube/docker-compose.yml"
 CONTAINER="${CONTAINER:-omnissa-approvals}"
 DB_ONLY=0
+ENV_RESTORED=0
 
 [ -n "$ARCHIVE" ] || { sed -n '2,12p' "$0"; exit 2; }
 [ -f "$ARCHIVE" ] || { echo "ERROR: no such archive: $ARCHIVE" >&2; exit 1; }
@@ -49,8 +49,33 @@ cp "$APP_DIR/omnissa-approvals.env" "$SAFETY/" 2>/dev/null || true
 chmod 700 "$SAFETY"
 echo "Current state copied to $SAFETY"
 
+# Which compose file owns the container? Ask the container, as update.sh and
+# deploy.sh do. Once CasaOS has adopted the app, its copy under
+# /var/lib/casaos/apps/<id>/ is in charge and this repository's file governs
+# nothing. Until 1.25.2 this script pointed compose at the repository's file:
+# its "stop" found no container in that project and succeeded, so the database
+# was replaced under the running app, and its "up" worked from the
+# repository's image pin, which can be older than the one running.
+COMPOSE=$(docker inspect "$CONTAINER" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2>/dev/null || :)
+PROJECT=$(docker inspect "$CONTAINER" --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null || :)
+[ -n "$COMPOSE" ] && [ -f "$COMPOSE" ] && [ -n "$PROJECT" ] || { COMPOSE=""; PROJECT=""; }
+
+# No container at all (a rebuilt host, or one removed after a wedge): restore
+# the files and say how to bring the app up, rather than wait two minutes on a
+# health check for a container that does not exist.
+HAVE_CONTAINER=0
+docker inspect "$CONTAINER" >/dev/null 2>&1 && HAVE_CONTAINER=1
+[ "$HAVE_CONTAINER" = "1" ] || echo "NOTE: there is no container named $CONTAINER. The files will be restored, and nothing started."
+
 echo "Stopping $CONTAINER…"
-docker compose -f "$COMPOSE" stop >/dev/null 2>&1 || docker stop "$CONTAINER" >/dev/null 2>&1 || true
+# The container itself, not a compose project: it is the one thing that has
+# to be stopped, whoever owns it. Up to 60 s, because an open event stream
+# holds a graceful shutdown for about 30 s.
+docker stop -t 60 "$CONTAINER" >/dev/null 2>&1 || true
+if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]; then
+  echo "ERROR: $CONTAINER is still running. Nothing was restored." >&2
+  exit 1
+fi
 
 cp "$STAGE/data/omnissa-approval.mv.db" "$APP_DIR/data/omnissa-approval.mv.db"
 # This script runs as root, so the restored file is root's. From 1.24.0 the
@@ -60,13 +85,30 @@ chown "$(stat -c '%u:%g' "$APP_DIR/data")" "$APP_DIR/data/omnissa-approval.mv.db
 if [ "$DB_ONLY" = "0" ] && [ -f "$STAGE/omnissa-approvals.env" ]; then
   cp "$STAGE/omnissa-approvals.env" "$APP_DIR/omnissa-approvals.env"
   chmod 600 "$APP_DIR/omnissa-approvals.env"
+  ENV_RESTORED=1
   echo "Restored env file (secrets)."
 else
   echo "Kept the current env file."
 fi
 
+if [ "$HAVE_CONTAINER" = "0" ]; then
+  echo "Restored. Create the container with deploy.sh to start the app on this data."
+  echo "Previous state is preserved in $SAFETY"
+  exit 0
+fi
+
 echo "Starting $CONTAINER…"
-docker compose -f "$COMPOSE" up -d >/dev/null 2>&1 || docker start "$CONTAINER" >/dev/null 2>&1 || true
+if [ "$ENV_RESTORED" = "1" ] && [ -n "$COMPOSE" ]; then
+  # A container reads its env file only when it is created, so a restored one
+  # needs a recreate, from the compose file that owns the container. That file
+  # carries the running image pin, so the version does not change.
+  docker compose -p "$PROJECT" -f "$COMPOSE" up -d >/dev/null 2>&1 || docker start "$CONTAINER" >/dev/null 2>&1 || true
+else
+  docker start "$CONTAINER" >/dev/null 2>&1 || true
+  if [ "$ENV_RESTORED" = "1" ]; then
+    echo "NOTE: no compose file owns $CONTAINER, so the restored env file applies only once the container is recreated." >&2
+  fi
+fi
 
 echo "Waiting for health…"
 i=0

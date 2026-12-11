@@ -604,8 +604,14 @@ public class WebhookNotifier {
         Map<String, Object> payload = new LinkedHashMap<>();
         String format = resolvedFormat();
         if ("slack".equals(format) || "teams".equals(format)) {
-            payload.put("text", "Decision could not be delivered — request no longer exists in Access: "
-                    + request.getResourceName() + " (" + requesterLabel(request) + ")");
+            String text = "Decision could not be delivered — request no longer exists in Access: "
+                    + request.getResourceName() + " (" + requesterLabel(request) + ")";
+            // Teams needs the card envelope like every other lifecycle message:
+            // a Power Automate workflow drops a bare {"text": …} without error.
+            if ("teams".equals(format)) {
+                return teamsTextMessage(text);
+            }
+            payload.put("text", text);
         } else {
             payload.put("event", "request.expired");
             payload.put("requestId", request.getRequestId());

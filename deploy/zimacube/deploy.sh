@@ -1,5 +1,5 @@
 #!/bin/sh
-# Omnissa Access Approvals — ZimaCube deploy/update script.
+# Access Approval Tool for Omnissa — ZimaCube deploy/update script.
 # Run ON the ZimaCube as root:
 #   sudo sh deploy/zimacube/deploy.sh            # first install, or re-apply
 #   sudo sh deploy/zimacube/deploy.sh 1.22.0     # pin and deploy that version

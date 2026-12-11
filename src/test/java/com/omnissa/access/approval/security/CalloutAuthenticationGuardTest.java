@@ -1,10 +1,16 @@
 package com.omnissa.access.approval.security;
 
+import com.omnissa.access.approval.model.OmnissaServer;
+import com.omnissa.access.approval.repository.OmnissaServerRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * The callout endpoint must not accept anonymous requests by accident (#70).
@@ -87,6 +93,80 @@ class CalloutAuthenticationGuardTest {
                 .run(started -> assertThat(started)
                         .as("an unconfigured install must still come up unaided")
                         .hasNotFailed());
+    }
+
+    /** A repository holding one tenant, as {@code POST /api/config/server} leaves it. */
+    private static OmnissaServerRepository savedTenant() {
+        OmnissaServer server = new OmnissaServer();
+        server.setUrl("tenant.example.com");
+        OmnissaServerRepository repository = mock(OmnissaServerRepository.class);
+        when(repository.findAll()).thenReturn(List.of(server));
+        return repository;
+    }
+
+    @Test
+    @DisplayName("a tenant saved in the application counts, not only the variable")
+    void savedTenantWithoutCredentialsRefusesToStart() {
+        // Until 1.25.2 only OMNISSA_BOOTSTRAP_URL was read, so naming the tenant
+        // through /api/config/server left the endpoint open with no complaint.
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withBean(OmnissaServerRepository.class, CalloutAuthenticationGuardTest::savedTenant)
+                .withPropertyValues("omnissa.api.username=", "omnissa.bootstrap.url=")
+                .run(started -> {
+                    assertThat(started).hasFailed();
+                    assertThat(started.getStartupFailure())
+                            .rootCause()
+                            .hasMessageContaining("stored in the application database")
+                            .hasMessageContaining("OMNISSA_API_USERNAME");
+                });
+    }
+
+    @Test
+    @DisplayName("a saved tenant with credentials starts")
+    void savedTenantWithCredentialsStarts() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withBean(OmnissaServerRepository.class, CalloutAuthenticationGuardTest::savedTenant)
+                .withPropertyValues("omnissa.api.username=access",
+                        "omnissa.api.password=pV7kq2ZrX9mB4tLw8sHdJ3nFy6Ga", "omnissa.bootstrap.url=")
+                .run(started -> assertThat(started).hasNotFailed());
+    }
+
+    @Test
+    @DisplayName("an empty tenant store still lets a first run start with nothing set")
+    void emptyStoreIsNoTenant() {
+        OmnissaServerRepository empty = mock(OmnissaServerRepository.class);
+        when(empty.findAll()).thenReturn(List.of());
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withBean(OmnissaServerRepository.class, () -> empty)
+                .withPropertyValues("omnissa.api.username=", "omnissa.bootstrap.url=")
+                .run(started -> assertThat(started).hasNotFailed());
+    }
+
+    @Test
+    @DisplayName("saving a tenant is refused while ingest would be anonymous")
+    void saveIsRefusedWithoutCredentials() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withPropertyValues("omnissa.api.username=", "omnissa.bootstrap.url=")
+                .run(started -> assertThat(started.getBean(CalloutAuthenticationGuard.class)
+                        .refusalToSaveTenant())
+                        .contains("OMNISSA_API_USERNAME")
+                        .contains("OMNISSA_API_ALLOW_UNAUTHENTICATED"));
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withPropertyValues("omnissa.api.username=access",
+                        "omnissa.api.password=pV7kq2ZrX9mB4tLw8sHdJ3nFy6Ga", "omnissa.bootstrap.url=")
+                .run(started -> assertThat(started.getBean(CalloutAuthenticationGuard.class)
+                        .refusalToSaveTenant()).isNull());
+        new ApplicationContextRunner()
+                .withUserConfiguration(CalloutAuthenticationGuard.class)
+                .withPropertyValues("omnissa.api.username=", "omnissa.bootstrap.url=",
+                        "omnissa.api.allow-unauthenticated=true")
+                .run(started -> assertThat(started.getBean(CalloutAuthenticationGuard.class)
+                        .refusalToSaveTenant()).isNull());
     }
 
     @Test
