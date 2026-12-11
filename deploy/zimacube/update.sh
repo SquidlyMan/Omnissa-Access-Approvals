@@ -110,7 +110,7 @@ PROJECT=$(docker inspect "$APP" --format '{{index .Config.Labels "com.docker.com
 # firewall rule in DOCKER-USER can drop a loopback probe that hairpins through
 # the bridge, and a probe that cannot connect would look like a failed deploy.
 # Prefer the address the container is actually published on. A host with more
-# than one LAN address (a second NIC came up with ZimaOS 1.8.0) can route out
+# than one LAN address, such as a ZimaCube with a second NIC up, can route out
 # of one while publishing on the other, and a probe at the wrong one is refused
 # outright — which looked like two starts in a row that "never became healthy"
 # on 2026-11-07, with the application up the whole time. The default route is

@@ -109,8 +109,8 @@ Two problems surfaced the moment 1.23.5 reached the appliance:
   right version, and a test fails the build if the two ever drift apart again.
   It has already caught that mismatch on later swagger-ui updates.
 - **The updater reported "rollback-failed" while the application was running
-  fine.** ZimaOS 1.8.0 brought up a second network interface on the ZimaCube.
-  The updater worked out its health-check address from the default route, which
+  fine.** A second network interface had come up on the ZimaCube. The
+  updater worked out its health-check address from the default route, which
   now pointed at the other interface, so every check was refused. The updater
   now probes the address the container is actually published on. If you run
   two NICs on any Docker host, this is worth knowing.

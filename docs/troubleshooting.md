@@ -313,8 +313,8 @@ did not stick. The `reason` is the host's own words; the cases:
   published address (`docker port omnissa-approvals 8081`) returns `UP` while
   the verdict says neither version became healthy, the updater probed an
   address the container is not published on: a host with two LAN addresses
-  routes out of one while publishing on the other (seen with the second NIC
-  that ZimaOS 1.8.0 brought up). The rollback itself did its job — the
+  routes out of one while publishing on the other. This was seen on a ZimaCube
+  with a second network interface up. The rollback itself did its job — the
   previous version is running, and the compose pin is back on it. Since 1.23.6
   the scripts prefer the published address; a host whose `src` checkout is
   older, or that wants the address pinned regardless, adds a drop-in
