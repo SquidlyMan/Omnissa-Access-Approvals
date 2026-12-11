@@ -35,7 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:tenant-config-secret;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "omnissa.api.username=",
+        // Saving a tenant needs callout credentials since 1.25.2.
+        "omnissa.api.username=access",
+        "omnissa.api.password=pV7kq2ZrX9mB4tLw8sHdJ3nFy6Ga",
         "omnissa.bootstrap.url="
 })
 class TenantConfigSecretTest {
