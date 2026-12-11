@@ -36,34 +36,34 @@ class RequesterTest {
     @Test
     void prefersFullNameAndKeepsEmailAndId() {
         Requester r = Requester.from(request(
-                attrs("firstName", "Dean", "lastName", "Flaming", "email", "dean@flaming.ws"), "751802"));
+                attrs("firstName", "Jane", "lastName", "Doe", "email", "jane.doe@example.com"), "100234"));
 
-        assertEquals("Dean Flaming", r.name());
-        assertEquals("dean@flaming.ws", r.email());
-        assertEquals("751802", r.id());
-        assertEquals("Dean Flaming (dean@flaming.ws) · 751802", r.label());
+        assertEquals("Jane Doe", r.name());
+        assertEquals("jane.doe@example.com", r.email());
+        assertEquals("100234", r.id());
+        assertEquals("Jane Doe (jane.doe@example.com) · 100234", r.label());
     }
 
     @Test
     void fallsBackToUserNameThenEmail() {
-        Requester withUserName = Requester.from(request(attrs("userName", "dean"), "751802"));
-        assertEquals("dean", withUserName.name());
+        Requester withUserName = Requester.from(request(attrs("userName", "jdoe"), "100234"));
+        assertEquals("jdoe", withUserName.name());
 
-        Requester emailOnly = Requester.from(request(attrs("email", "dean@flaming.ws"), "751802"));
+        Requester emailOnly = Requester.from(request(attrs("email", "jane.doe@example.com"), "100234"));
         assertNull(emailOnly.name());
-        assertEquals("(dean@flaming.ws) · 751802", emailOnly.label());
-        assertEquals("dean@flaming.ws", emailOnly.shortLabel());
+        assertEquals("(jane.doe@example.com) · 100234", emailOnly.label());
+        assertEquals("jane.doe@example.com", emailOnly.shortLabel());
     }
 
     /** The numeric id is the only field always present — never lose it. */
     @Test
     void bareIdStillProducesAReadableLabel() {
-        Requester r = Requester.from(request(new HashMap<>(), "751802"));
+        Requester r = Requester.from(request(new HashMap<>(), "100234"));
 
         assertNull(r.name());
         assertNull(r.email());
-        assertEquals("751802", r.id());
-        assertEquals("user 751802", r.label());
+        assertEquals("100234", r.id());
+        assertEquals("user 100234", r.label());
         assertTrue(r.isKnown());
     }
 
@@ -79,10 +79,10 @@ class RequesterTest {
     @Test
     void blankAttributeValuesAreIgnored() {
         Requester r = Requester.from(request(
-                attrs("firstName", "  ", "lastName", "  ", "email", " "), "751802"));
+                attrs("firstName", "  ", "lastName", "  ", "email", " "), "100234"));
 
         assertNull(r.name());
         assertNull(r.email());
-        assertEquals("user 751802", r.label());
+        assertEquals("user 100234", r.label());
     }
 }

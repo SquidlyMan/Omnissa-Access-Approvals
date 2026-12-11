@@ -4,9 +4,10 @@ Real failure modes seen in the field, and how to fix them.
 
 ## Container will not start: "callout endpoint is reachable without authentication"
 
-The application refuses to start when a tenant is configured
-(`OMNISSA_BOOTSTRAP_URL`) but the callout endpoint has no credentials. The log
-names the three ways out:
+The application refuses to start when a tenant is configured but the callout
+endpoint has no credentials. The tenant counts whether it is named in
+`OMNISSA_BOOTSTRAP_URL` or saved in the application; the log says which. It
+also names the three ways out:
 
 ```
 The Omnissa Access callout endpoint (POST /api/approvals/new) is reachable
@@ -23,13 +24,13 @@ Do one of these:
    cannot be reached from anywhere untrusted. The application starts and repeats
    the warning hourly.
 3. **No tenant yet? Comment out `OMNISSA_BOOTSTRAP_URL`.** Use this only on a
-   fresh install that has never connected a tenant. The check reads this
-   variable, not the tenant stored in the database. Once a tenant has been
-   saved, commenting the variable out leaves the tenant connected and the
-   callout endpoint open, with no warning. The env-file templates ship with the
-   tenant block commented for this reason. An earlier template had it
-   uncommented with a placeholder hostname, and a first run from the README
-   crash-looped on this message.
+   fresh install that has never connected a tenant. Once a tenant is saved in
+   the application, this does not help: the check counts the saved tenant too
+   (since 1.25.2; before that it read only the variable and let the install
+   start with the endpoint open). Use option 1 or 2 then. The env-file
+   templates ship with the tenant block commented for this reason. An earlier
+   template had it uncommented with a placeholder hostname, and a first run
+   from the README crash-looped on this message.
 
 **Set both values and still refused?** Check that the env file assigns
 `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD` only once. Docker's

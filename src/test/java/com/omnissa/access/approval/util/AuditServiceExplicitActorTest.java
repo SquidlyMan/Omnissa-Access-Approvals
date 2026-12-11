@@ -42,8 +42,8 @@ class AuditServiceExplicitActorTest {
     void explicitActorIsRecordedAsTheAdmin() {
         SecurityContextHolder.clearContext(); // no session, as with a Slack callback
         auditService.record("approved", "req-1", "Salesforce",
-                "Approved by dean@flaming.ws (via Slack)", "dean@flaming.ws (via Slack)");
-        assertThat(recorded().getAdminUsername()).isEqualTo("dean@flaming.ws (via Slack)");
+                "Approved by jane.doe@example.com (via Slack)", "jane.doe@example.com (via Slack)");
+        assertThat(recorded().getAdminUsername()).isEqualTo("jane.doe@example.com (via Slack)");
     }
 
     @Test

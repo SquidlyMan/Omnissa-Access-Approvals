@@ -1,5 +1,5 @@
 #!/bin/sh
-# Omnissa Access Approvals — host-side updater (#83, part 3).
+# Access Approval Tool for Omnissa — host-side updater (#83, part 3).
 #
 # Applies a deployment the administrator approved in the console. The
 # application only ever writes a one-line file naming a version; this script

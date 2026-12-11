@@ -38,7 +38,7 @@ class DependencyHealthTest {
 
     private CalloutRequest pending(String requestId) {
         CalloutRequest r = new CalloutRequest(CalloutOperation.activation, requestId, "app-uuid",
-                "I Am Showcase (Access)", "751802", null, null, null, null, null, null);
+                "I Am Showcase (Access)", "100234", null, null, null, null, null, null);
         r.setState("pending");
         return r;
     }
@@ -63,7 +63,7 @@ class DependencyHealthTest {
 
     private void reachable() {
         when(tenant.current()).thenReturn(new TenantStatusService.TenantStatus(
-                true, true, "dean.us1.wss.workspaceone.com", null, Instant.now().toString()));
+                true, true, "tenant.us1.wss.workspaceone.com", null, Instant.now().toString()));
     }
 
     private void noDrift() {
@@ -79,7 +79,7 @@ class DependencyHealthTest {
     @Test
     void anUnreachableTenantDegradesButNeverGoesDown() {
         when(tenant.current()).thenReturn(new TenantStatusService.TenantStatus(
-                true, false, "dean.us1.wss.workspaceone.com", "Connection timed out",
+                true, false, "tenant.us1.wss.workspaceone.com", "Connection timed out",
                 Instant.now().toString()));
 
         assertEquals(DependencyHealthService.DEGRADED, health.aggregateStatus(),

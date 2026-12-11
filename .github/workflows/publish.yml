@@ -55,6 +55,11 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # Without these the title and description come from the repository's
+          # GitHub metadata, which does not use the product name.
+          labels: |
+            org.opencontainers.image.title=Access Approval Tool for Omnissa
+            org.opencontainers.image.description=Approval workflow for Omnissa Access application requests
 
       - name: Build and push by digest
         id: build

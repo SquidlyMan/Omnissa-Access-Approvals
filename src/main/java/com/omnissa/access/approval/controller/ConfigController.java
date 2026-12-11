@@ -5,6 +5,7 @@ import com.omnissa.access.approval.model.Mappings;
 import com.omnissa.access.approval.service.TenantStatusService;
 import com.omnissa.access.approval.model.OmnissaServer;
 import com.omnissa.access.approval.repository.OmnissaServerRepository;
+import com.omnissa.access.approval.security.CalloutAuthenticationGuard;
 import com.omnissa.access.approval.util.OmnissaRestClient;
 import com.omnissa.access.approval.util.RestPreconditions;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,6 +30,9 @@ public class ConfigController {
 
     @Autowired
     private TenantStatusService tenantStatusService;
+
+    @Autowired
+    private CalloutAuthenticationGuard calloutGuard;
 
     @Autowired
     private com.omnissa.access.approval.update.AppVersion appVersion;
@@ -109,6 +113,12 @@ public class ConfigController {
         RestPreconditions.checkIfConfigExists();
         if (server.getClientSecret() == null || server.getClientSecret().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "clientSecret is required"));
+        }
+        // A tenant is what makes an anonymous callout endpoint dangerous. Refuse
+        // here rather than let the start-up check find it at the next restart.
+        String refusal = calloutGuard.refusalToSaveTenant();
+        if (refusal != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", refusal));
         }
         repository.save(server);
         return ResponseEntity.ok(server);
