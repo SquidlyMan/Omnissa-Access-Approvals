@@ -118,6 +118,8 @@ class TeamsCardPayloadTest {
                 notifier.buildDecisionPayload(request, false, "jane.doe@example.com", null),
                 notifier.buildRevokedPayload(request),
                 notifier.buildReopenedPayload(request),
+                notifier.buildExpiredPayload(request),
+                notifier.buildEscalatedPayload(request, 90),
                 notifier.buildNewRequestPayload(request))) {
 
             assertEquals("message", payload.get("type"),
@@ -126,6 +128,16 @@ class TeamsCardPayloadTest {
             assertFalse(payload.containsKey("text"),
                     "a bare text payload is dropped by the workflow: " + payload);
         }
+    }
+
+    /** The expiry builder was missed when the others became cards (fixed in 1.25.2). */
+    @Test
+    void expiryCardSaysTheDecisionWasNotDelivered() {
+        Map<String, Object> payload = notifier("https://approvals.example.com").buildExpiredPayload(request());
+
+        assertEquals("message", payload.get("type"), payload.toString());
+        assertTrue(payload.toString().contains("could not be delivered"), payload.toString());
+        assertTrue(payload.toString().contains("I Am Showcase"), payload.toString());
     }
 
     @Test

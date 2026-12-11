@@ -22,7 +22,7 @@ keytool -genkeypair \
     -storetype PKCS12 \
     -keystore "$OUTPUT" \
     -storepass "$PASSWORD" \
-    -dname "CN=$HOST, OU=Approval Tool, O=Omnissa, L=Local, ST=Dev, C=US" \
+    -dname "CN=$HOST, OU=Access Approval Tool, O=Local Dev, L=Local, ST=Dev, C=US" \
     -ext "SAN=dns:$HOST,dns:localhost,ip:127.0.0.1"
 
 echo "Self-signed cert written to $OUTPUT (valid 365 days, host=$HOST)"

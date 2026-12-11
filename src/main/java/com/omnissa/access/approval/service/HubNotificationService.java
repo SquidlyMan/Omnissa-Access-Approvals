@@ -176,7 +176,7 @@ public class HubNotificationService {
         if (deepLinkUrl != null && !deepLinkUrl.isBlank()) {
             Map<String, Object> link = new LinkedHashMap<>();
             link.put("href", deepLinkUrl);
-            link.put("text", "Open in Approval Tool");
+            link.put("text", "Open in Access Approval Tool");
             card.put("links", List.of(link));
         }
         return card;

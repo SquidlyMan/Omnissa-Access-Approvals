@@ -17,8 +17,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   8.4.0 (was 8.3.8) and `@types/react` 19.3.3 (was 19.3.0).
 - The CodeQL workflow uses `github/codeql-action` 4.39.5 (was 4.39.4). CI only.
 
+### Security
+
+- **The callout check now counts a tenant saved in the application.** It read
+  only `OMNISSA_BOOTSTRAP_URL`, so an install that named its tenant through
+  `POST /api/config/server` started with `POST /api/approvals/new` open and no
+  warning. Now that save is refused until `OMNISSA_API_USERNAME` is set, with
+  its password, or `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`. A start with a
+  stored tenant and no credentials is refused, as it already was with the
+  variable set.
+  **Upgrading:** an install in that state will not start on this release, and
+  the updater rolls back. Set the pair in the env file and under
+  **Settings > Approvals** in the Access console first, or set
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab.
+
 ### Fixed
 
+- **`restore.sh` stops the running container before it replaces the
+  database.** It pointed Compose at the repository's file. Once CasaOS owns the
+  app, that file governs nothing: the stop succeeded without stopping
+  anything, so the database was swapped under the running app. It now stops
+  the container itself, refuses to continue if it is still running, and
+  recreates from the Compose file that owns the container when it restored the
+  env file. `backup.sh --quiesce` had the same flaw and labelled a live copy as
+  quiesced; it now stops the container itself and refuses if that fails.
+  With no container at all, `restore.sh` restores the files and says to run
+  `deploy.sh`, instead of waiting two minutes on a health check.
+- **Teams receives the "decision could not be delivered" message.** The
+  `request.expired` notification was the one lifecycle message still sent as
+  bare text, which a Power Automate workflow drops without error. It is now an
+  Adaptive Card like the others.
+- **The decision e-mails name the product correctly.** Their footer said
+  "Omnissa Access Approval Tool"; it now says "Access Approval Tool for
+  Omnissa". The image's title and description labels, the Intelligent Hub
+  button, the ZimaCube script headers and the development certificate now use
+  the same name.
 - **The bundled Compose files now pass all of `.env` to the app.** The three
   root Compose files passed a fixed list of variables. That list left out
   `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, so an install that named

@@ -15,7 +15,8 @@ omnissa.bootstrap.client-id=<service-client-id>
 omnissa.bootstrap.client-secret=<service-client-secret>
 
 # ── Callout endpoint credentials ─────────────────────────────────────────────
-# Required once omnissa.bootstrap.url is set: without them the app refuses to
+# Required once a tenant is named (omnissa.bootstrap.url, or one saved through
+# /api/config/server): without them the app refuses to
 # start. Enter the same pair in Access under Settings > Approvals.
 omnissa.api.username=<callout-username>
 omnissa.api.password=<long-random-password>

@@ -40,7 +40,7 @@
                 <tr>
                     <td align="center" style="background:0 0;padding:30px 35px">
                         <p style="color:#888;font-size:14px;font-weight:400;line-height:1.65;margin:0;text-align:center">
-                            This message was sent by <strong>Omnissa Access Approval Tool</strong> — replies are not possible.
+                            This message was sent by <strong>Access Approval Tool for Omnissa</strong> — replies are not possible.
                         </p>
                     </td>
                 </tr>

@@ -57,6 +57,21 @@ class MailTemplateEscapingTest {
     }
 
     @Test
+    @DisplayName("the footer names the product as it is published")
+    void footerUsesTheProductName() throws Exception {
+        Map<String, Object> request = new HashMap<>();
+        request.put("resourceName", "Payroll");
+
+        // Until 1.25.2 both footers said "Omnissa Access Approval Tool", which
+        // reads as an Omnissa product rather than a tool built for it.
+        for (String template : List.of("approved.ftl", "denied.ftl")) {
+            assertThat(render(template, request)).as(template)
+                    .contains("Access Approval Tool for Omnissa")
+                    .doesNotContain("Omnissa Access Approval Tool");
+        }
+    }
+
+    @Test
     @DisplayName("a request without directory attributes still renders")
     void missingUserAttributesStillRenders() throws Exception {
         Map<String, Object> request = new HashMap<>();
