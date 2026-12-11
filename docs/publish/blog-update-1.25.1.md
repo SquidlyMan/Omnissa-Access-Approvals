@@ -1,5 +1,5 @@
 ---
-title: "Access Approval Tool for Omnissa — December 2026 Update (1.25.1)"
+title: "Access Approval Tool for Omnissa: December 2026 Update, 1.25.1"
 author: "Dean Flaming"
 date: "December 2026 • Omnissa Access, Workspace ONE, Lab Projects"
 # Second follow-up in the Omnissa Community topic of 2026-09-29:
@@ -21,10 +21,10 @@ section-breaks: false
 > **All use is entirely at your own risk.** "Omnissa" and "Workspace ONE" are
 > trademarks of Omnissa, LLC, used here only to describe interoperability.
 
-The October update ended with a list of what 1.23.5 would bring. It shipped on
-3 November, and five more releases followed it. **1.25.1**, released on
-1 December, is the current one. Every item on that October list was delivered,
-the stop window in a better form than promised. Several things that were not
+**1.25.1**, released on 1 December, is the current release. Eight releases
+have shipped since the October update, starting with 1.23.5 on 3 November.
+Everything on the October list of what 1.23.5 would bring was delivered. The
+stop window came in a better form than promised. Several things that were not
 on the list turned out to matter more.
 
 The short version:
@@ -34,7 +34,8 @@ The short version:
 - **1.23.6** fixed what the 1.23.5 deployment itself showed.
 - **1.24.0** hardens the tool against automated attack tooling, and is the one
   release in this batch that needs a step when you upgrade.
-- **1.24.1 to 1.24.3** dealt with "Java4Shell" and moved the image to the
+- **1.24.1** was routine maintenance.
+- **1.24.2 and 1.24.3** dealt with "Java4Shell" and moved the image to the
   patched Java runtime.
 - **1.25.0 and 1.25.1** move the platform to Spring Boot 4.2 with no change in
   behaviour.
@@ -133,13 +134,17 @@ tool is. 1.24.0 is my response:
   under the workflow that publishes the image.
 - **Secret scanning and push protection are on** for the repository.
 
-**If you are upgrading from 1.23.x, read this.** Data directories created by
+**If you are upgrading from any release before 1.24.0, read this.** Data directories created by
 earlier releases belong to root, and the new user cannot write to them:
 
-- **ZimaCube, or any host with the bundled updater:** update the host's copy of
-  the repository first (`git pull` in its `src` directory), then approve the
-  update on the Dashboard as usual. The updater hands the directories over, and
-  back again if it rolls back.
+- **ZimaCube, or any host with the bundled updater:** update the host's copy
+  of the repository first, then approve the update on the Dashboard as usual.
+  The updater hands the directories over, and back again if it rolls back. To
+  update the copy, run this in its `src` directory:
+
+  ```bash
+  git pull
+  ```
 - **Any other Compose install:** run the one-line `chown` the container prints,
   once. It is also in the deployment guide.
 - **To stay on root:** add `user: "0:0"` to the service.
@@ -151,6 +156,8 @@ memory-corruption flaw in the JVM's hardware-accelerated Base64 decoder,
 reachable before sign-in, on x86-64 CPUs with AVX-512 VBMI. That means recent
 Intel Xeon and AMD Zen 4 or newer. ARM64 hosts are not affected.
 
+- **1.24.1** came first: swagger-ui 5.35.0 and newer build tools. No patched
+  Temurin 25 had been published yet.
 - **1.24.2** mitigated it straight away with the JVM flag the finders documented,
   the same mitigation Omnissa published for Horizon. It also brought Spring
   Boot 4.1.3 and Tomcat 11.0.29.
@@ -177,28 +184,58 @@ tool behaves exactly as before. Getting there meant catching three Spring Boot
 
 1.25.1 is a maintenance release: swagger-ui 5.36.0 and a newer Maven wrapper.
 
-Across all six releases the test suite grew from 472 to 523, and each release
+Across all eight releases the test suite grew from 472 to 523, and each release
 is built for amd64 and arm64.
 
 ## Updating
 
-From the Dashboard: an administrator clicks **Approve…** on the update tile.
-The host-side updater pins the exact version, pulls it, recreates the
-container, and proves the result by image digest and reported version, rolling
-back if either check fails. Coming from 1.23.x, do the 1.24.0 step above first.
+From the Dashboard, an administrator clicks **Approve…** on the update banner.
+The host-side updater pins the exact version, pulls it and recreates the
+container. It then checks the image digest and the reported version, and rolls
+back if either check fails. Coming from a release before 1.24.0, do the 1.24.0
+step above first.
 
-With plain `docker run`, pull `ghcr.io/squidlyman/omnissa-access-approvals:1.25.1`
-(`latest` is the same image), make sure the data directory is owned by uid
-10001, and recreate the container with `--stop-timeout 15`.
+With plain `docker run`, pull 1.25.1, remove the old container and give the
+data directory to uid 10001. The path below is the one from the deployment
+guide.
+
+```bash
+docker pull ghcr.io/squidlyman/omnissa-access-approvals:1.25.1
+docker rm -f omnissa-approvals
+sudo chown -R 10001:10001 /srv/omnissa-approvals/data
+```
+
+Then start it again with your usual `docker run` command. Use the `1.25.1`
+tag, or pull `latest` first, since it is the same image. Add
+`--stop-timeout 15` if your command does not have it yet.
+
+## If you use Nginx Proxy Manager
+
+Re-pull `jc21/nginx-proxy-manager:2.17.1` and recreate its container. The
+image was rebuilt on 10 December on OpenResty 1.31.9.1. That fixes
+CVE-2026-118899, a denial of service: nginx could loop forever reading a
+request body over TLS 1.3. The proxy carries the callout endpoint, so a proxy
+that hangs stops approvals arriving. The tag did not change, so nothing
+updates by itself.
+
+```bash
+docker pull jc21/nginx-proxy-manager:2.17.1
+```
+
+This is about the proxy, not the tool. An audit on 10 December found no
+vulnerability in the 1.25.1 image that is reachable in a deployment like mine.
 
 ## What's Coming
 
 - **Configuring a ZimaCube deployment from the CasaOS app settings**, instead
   of an environment file over SSH. This is still the next real capability.
-- **Routine updates** as they are released. Tomcat 11.0.30 is one; the tool
-  keeps its own Tomcat pin until Spring Boot catches up.
+- **Spring Boot 4.2.1**, due from the Spring team on 17 December. It manages
+  Tomcat 11.0.30, so the tool can drop its own Tomcat pin.
+- **A 1.25.2 maintenance release** after it. It also carries what is already
+  merged: the image build retries package downloads, and the front end takes
+  patch updates to React Router and Vite. Neither changes what the tool does.
 
-No dates, as usual.
+No dates for my own releases, as usual.
 
 ## Resources
 

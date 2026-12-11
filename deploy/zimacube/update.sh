@@ -17,7 +17,9 @@
 #      existence: ask the registry for the manifest, because 1.99.0 passes
 #      the regex and would otherwise leave a rewritten compose and a stopped
 #      container.
-#   3. Record the current pin, so a rollback is exact.
+#   3. Record the current pin and keep a copy of the compose file. A rollback
+#      returns to the last version this host proved, read from last-known-good,
+#      which can differ from the pin.
 #   4. Rewrite the pin, pull, hand the mounted directories to the user the
 #      target image runs as, recreate. Releases before 1.24.0 ran as root and
 #      later ones run as uid 10001; the directories outlive both, so their

@@ -13,8 +13,9 @@ A self-hosted approval gateway for Omnissa Access (Workspace ONE) application re
 - [Ownership and Escalation](delegation-escalation.md) — claim/assign/release, timed escalation to the channel and to approvers, claim TTL
 - [Actionable Teams Approvals](teams-approvals.md) — Adaptive Card with deep-link decision buttons via a Power Automate workflow
 - [Configuration Reference](configuration.md) — every environment variable with defaults and examples
-- [Actionable Slack Approvals](slack-approvals.md) — approve/reject from Slack: app setup, signature verification, approver mapping
+- [Actionable Slack Approvals](slack-approvals.md) — Approve and Reject buttons that open the request in the tool: app setup, deep links, who can see and who can act
 - [Troubleshooting](troubleshooting.md) — real failure modes and their fixes
+- [Monitoring](monitoring.md): health endpoints, Uptime Kuma and UAG checks, and a runbook for each component
 
 ## Project Links
 

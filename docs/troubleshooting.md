@@ -6,7 +6,7 @@ Real failure modes seen in the field, and how to fix them.
 
 The application refuses to start when a tenant is configured
 (`OMNISSA_BOOTSTRAP_URL`) but the callout endpoint has no credentials. The log
-names both ways out:
+names the three ways out:
 
 ```
 The Omnissa Access callout endpoint (POST /api/approvals/new) is reachable
@@ -22,9 +22,12 @@ Do one of these:
 2. **Set `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`** if the endpoint genuinely
    cannot be reached from anywhere untrusted. The application starts and repeats
    the warning hourly.
-3. **No tenant yet? Comment out `OMNISSA_BOOTSTRAP_URL`.** The check applies
-   only once a tenant is named. The env-file templates ship with the tenant
-   block commented for exactly this reason — an earlier template had it
+3. **No tenant yet? Comment out `OMNISSA_BOOTSTRAP_URL`.** Use this only on a
+   fresh install that has never connected a tenant. The check reads this
+   variable, not the tenant stored in the database. Once a tenant has been
+   saved, commenting the variable out leaves the tenant connected and the
+   callout endpoint open, with no warning. The env-file templates ship with the
+   tenant block commented for this reason. An earlier template had it
    uncommented with a placeholder hostname, and a first run from the README
    crash-looped on this message.
 
@@ -112,13 +115,20 @@ these hold:
 - **The endpoint is reachable.** Port 443 must be open from the internet to
   your reverse proxy, and the proxy must forward `/api/approvals/new` to the
   app.
-- **The `OPTIONS` probe returns 200.** The tool answers `OPTIONS
-  /api/approvals/new` unauthenticated by design (even with API Basic auth
-  enabled). Test from outside your network:
+- **The `OPTIONS` probe gets a Basic challenge.** With callout credentials
+  set, the tool answers an `OPTIONS /api/approvals/new` that has no
+  credentials with 401 and `WWW-Authenticate: Basic`. Access then retries with
+  the Username and Password from these settings. A proxy that redirects this
+  path to a login page, or answers 404, breaks the save. Test from outside
+  your network:
 
   ```bash
   curl -i -X OPTIONS https://<your-host>/api/approvals/new
+  curl -i -X OPTIONS -u '<username>:<password>' https://<your-host>/api/approvals/new
   ```
+
+  The first should return 401 with a Basic challenge. The second should
+  return 200.
 
 ## Callouts arrive but the queue stays empty
 
@@ -132,15 +142,19 @@ natively, so normally requests just appear. If the queue stays empty:
 - Confirm the application actually has **License Approval Required** enabled
   and the assignment deployment type triggers a request (see
   [Omnissa Access setup](omnissa-access-setup.md)).
-- If API Basic auth is enabled, verify the Username/Password in
-  **Settings > Approvals** match `OMNISSA_API_USERNAME` /
-  `OMNISSA_API_PASSWORD` — mismatches show as 401s in the proxy/app logs.
+- Verify the Username/Password in **Settings > Approvals** match
+  `OMNISSA_API_USERNAME` / `OMNISSA_API_PASSWORD`, and that the settings were
+  saved there after the values were entered. A mismatch shows as 401s in the
+  proxy and app logs. The app log line `Rejected callout request from` says
+  whether no credentials were sent or which part did not match.
 
 ## HTTP 415 Unsupported Media Type on the callout endpoint
 
 Omnissa Access posts callouts with the content type
 `application/vnd.vmware.horizon.manager.messaging.message+json`. The tool
-accepts this natively (alongside regular `application/json`). If you see
+accepts this natively, alongside the older
+`application/vnd.vmware.horizon.manager.approval.message+json`. Any other
+content type, plain `application/json` included, gets 415. If you see
 415s, make sure your reverse proxy is not rewriting or filtering the
 `Content-Type` header, and that you are running a current version of the
 tool.
@@ -226,9 +240,11 @@ next pass.
 
 The per-IP rate limit was hit — the default is 60 requests/minute per source
 IP on `POST /api/approvals/new`. Raise `OMNISSA_API_RATE_LIMIT` or set it to
-`0` to disable. Note: if all callouts arrive through a proxy that hides the
-client IP, they share one bucket — make sure the proxy passes
-`X-Forwarded-For`.
+`0` to disable. Behind a reverse proxy, all callouts share one bucket unless the app is told
+to trust the proxy's `X-Forwarded-For`. Make sure each proxy passes the header,
+then set `OMNISSA_SECURITY_TRUSTED_PROXY_HOPS` to the number of proxies in
+front of the app. The default of `0` ignores the header. The first forwarded
+request is logged with the chain it carried, so count the entries there.
 
 ## Live queue updates stall behind nginx
 
@@ -311,8 +327,9 @@ did not stick. The `reason` is the host's own words; the cases:
   when the updater fired, or CasaOS moved the compose file. `sudo sh deploy.sh`
   re-resolves and reinstalls the units.
 - **failed — cannot detect the LAN address.** The health probe had nowhere to
-  go. Set `OMNISSA_UPDATE_HEALTH_URL` in `omnissa-approvals-update.service`
-  and `systemctl daemon-reload`.
+  go. Add the `health-url.conf` drop-in described above, then run
+  `systemctl daemon-reload`. Do not edit `omnissa-approvals-update.service`
+  itself. deploy.sh rewrites it on every run.
 
 ![The host's verdict on the Dashboard, with Dismiss for an administrator](images/tool-update-rolled-back.png)
 
@@ -339,6 +356,6 @@ older host, delete `update-result` from the control directory.
 
 If you publish the tool through a UAG Web Reverse Proxy and enable **Identity Bridging**, Omnissa Access cannot deliver approval callouts and the **Settings > Approvals** page fails to save with **"Unable to connect to the URI."**
 
-Why: the callout endpoint (`POST /api/approvals/new`) and Access's save-time validation probe are **unauthenticated**. Identity Bridging asserts an authenticated identity to the backend for every routed request — an unauthenticated callout has no identity to bridge, so the request fails before reaching the app. Adding the path to the UAG **unSecurePattern** does not help: that only waives front-end authentication, not Identity Bridging.
+Why: the callout (`POST /api/approvals/new`) and Access's save-time `OPTIONS` probe come from the Access cloud service, not from a signed-in user. They carry the tool's own Basic credentials but no UAG session. Identity Bridging asserts an authenticated identity to the backend for every routed request. A callout has no identity to bridge, so the request fails before it reaches the app. Adding the path to the UAG **unSecurePattern** does not help: that only waives front-end authentication, not Identity Bridging.
 
 Fix: **disable Identity Bridging on the reverse proxy for this application.** The tool authenticates its own administrators — "Sign in with Omnissa Access" (OIDC) and local login — so UAG identity bridging is redundant here, and it also conflicts with the app's own OIDC flow. The UAG still terminates TLS and reverse-proxies normally; the callout path stays reachable (rate-limited, and requiring Basic auth once a tenant is configured). To require OIDC sign-in for admins, set `OMNISSA_AUTH_LOCAL_LOGIN_DISABLED=true` — that enforces the same SAML-backed SSO at the application layer instead of the gateway.

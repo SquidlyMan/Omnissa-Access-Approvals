@@ -71,7 +71,7 @@ Rejection has two modes:
 | Mode | Behavior |
 |---|---|
 | **Temporary** (default) | Only this request is rejected. The app stays available and the user may request it again. |
-| **Permanent** | The user is **excluded** from the app in Access. It will not reappear for them until an admin lifts the block. |
+| **Permanent** | The user is **excluded** from the app in Access. It will not reappear for them until an admin or approver lifts the block. |
 
 If a permanent decline **cannot be applied** (Access unreachable, or the user's
 identity can't be resolved), the tool does **not** record it as permanent: the
@@ -88,7 +88,7 @@ Open an **approved** request to revoke it on demand — no need to wait for a TT
 | Action | Behavior |
 |---|---|
 | **Revoke access** | The user is excluded (the app is removed from them), then after about a minute the exclusion is lifted and the app returns to a **requestable** state. |
-| **Revoke and block** | The user is excluded and **stays** excluded. The app will not reappear until an admin lifts the block. |
+| **Revoke and block** | The user is excluded and **stays** excluded. The app will not reappear until an admin or approver lifts the block. |
 
 Both are confirmation-gated. As with a permanent decline, a revocation that
 cannot be applied changes nothing — the request stays `approved` and no
@@ -117,8 +117,8 @@ notification is sent.
 
 Any request left in a blocked state — from a **permanent decline**, a
 **Revoke and block**, or a **one-time** JIT grant — shows an **Allow re-request**
-action on its detail page. Blocked records live in the **Deactivated** section of
-the queue.
+action on its detail page. A permanent decline is under the **Rejected** tab. A **Revoke and block**
+or an expired one-time JIT grant is under the **Deactivated** tab.
 
 Lifting the block removes the exclusion in Access (restoring the group
 entitlement, or re-provisioning a directly-assigned user with their original
@@ -127,19 +127,17 @@ Deployment Type) so the user can request the app again. The action is audited as
 
 ---
 
-## Deciding from Slack
+## Deciding from Slack or Teams
 
-With [actionable Slack approvals](slack-approvals.md) enabled, the same choices
-are available in chat:
+With [actionable Slack approvals](slack-approvals.md) or [Teams approvals](teams-approvals.md) enabled, a new request posts a message with three buttons:
 
-| Button | Equivalent to |
+| Button | What it does |
 |---|---|
-| **✓ Approve** + duration menu | Approve, with the chosen Access duration (re-requestable) |
-| **✗ Reject** | Temporary decline |
-| **⛔ Reject and Block** | Permanent decline (confirmation-gated) |
+| **✓ Approve…** | Opens the request in this tool with **Approve** pre-selected |
+| **✗ Reject…** | Opens the request with **Reject** pre-selected |
+| **Open request** | Opens the request page |
 
-Revoking an active grant and lifting a block are **web-UI only** — they act on a
-request that is no longer in the chat conversation.
+No decision is made in chat. The approver signs in and confirms in the web UI. The access duration, the re-request policy and a permanent decline are all chosen there. Revoking an active grant and lifting a block are also done in the web UI.
 
 ---
 
@@ -152,7 +150,7 @@ request that is no longer in the chat conversation.
 | `rejected` | Rejected and delivered to Access |
 | `deactivated` | Access sent a deactivation callout (the **user** removed the app) |
 | `expired` | A decision could not be delivered — the request no longer existed in Access |
-| `revoked` | Access was granted, then withdrawn on purpose (TTL expiry or an admin revoke) |
+| `revoked` | Access was granted, then withdrawn on purpose (TTL expiry, or a revoke by an admin or approver) |
 
 `deactivated`, `expired` and `revoked` all appear under the **Deactivated** tab.
 Note the distinction: `expired` is a *delivery failure*, `revoked` is an
@@ -164,18 +162,18 @@ Note the distinction: `expired` is a *delivery failure*, `revoked` is an
 |---|---|
 | `request-received` | A callout arrived (or was pulled from Access) |
 | `deactivation-received` | Access reported the user removed the app |
-| `approved` / `rejected` | An admin (or Slack approver) decided |
+| `approved` / `rejected` | An admin or approver decided |
 | `auto-approved` / `auto-rejected` | An auto-approval rule decided |
 | `decision-undeliverable` | Access rejected the decision — the request was gone |
-| `access-revoked` | A grant was withdrawn: TTL expiry or an admin revoke |
+| `access-revoked` | A grant was withdrawn: TTL expiry, or a revoke by an admin or approver |
 | `access-reopened` | An exclusion was lifted — the app is requestable again |
 | `access-blocked` | A permanent decline excluded the user |
 | `access-block-failed` | A permanent decline could **not** be enforced |
 | `request-deleted` | An admin deleted the local record (does not touch Access) |
-| `slack-rejected` | An unmapped Slack user attempted a decision |
 
-Every entry records the acting identity — including Slack approvers, which are
-attributed to the mapped approver rather than `system`.
+Every entry records the acting identity. A decision opened from a Slack or
+Teams button is attributed to the person who signed in and confirmed it.
+Scheduled actions, such as a JIT expiry, are recorded as `system`.
 
 ## Notifications
 
@@ -186,7 +184,7 @@ Decisions and lifecycle events are posted to the configured webhook
 
 ## API
 
-All are authenticated and CSRF-protected.
+All need a signed-in session and are CSRF-protected. Deciding, revoking and lifting a block need the Admin or Approver role. Deleting a local record needs Admin.
 
 | Endpoint | Purpose |
 |---|---|

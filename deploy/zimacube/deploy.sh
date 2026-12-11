@@ -4,8 +4,9 @@
 #   sudo sh deploy/zimacube/deploy.sh            # first install, or re-apply
 #   sudo sh deploy/zimacube/deploy.sh 1.22.0     # pin and deploy that version
 #
-# First run bootstraps everything (repo checkout for compose/env/service
-# assets, env file, firewall unit, the updater units). Idempotent.
+# First run checks out the repo and creates the env file from the template,
+# then stops so you can edit it. The next run pulls and starts the container
+# and installs the firewall unit and the updater units. Idempotent.
 #
 # The image is pinned to an IMMUTABLE full version (1.22.0), never the moving
 # minor line (1.22) — so nothing that pulls can change what is running except
@@ -229,4 +230,4 @@ fi
 echo ""
 echo "Done. Next: point your TLS reverse proxy at  http://$LAN_IP:8081"
 echo "(add an /api/approvals/stream location with proxy_buffering off if live"
-echo " queue updates stall — see README 'Deploying Behind Your Own Reverse Proxy')."
+echo " queue updates stall; see docs/deployment.md 'Reverse Proxy Requirements')."

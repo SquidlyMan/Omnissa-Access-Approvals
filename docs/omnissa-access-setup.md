@@ -167,7 +167,7 @@ What the requesting user and the reviewing administrator each see:
 
 ## Verify
 
-- The dashboard **Access Connectivity** tile turns green when the service
+- The Dashboard **Omnissa Access Tenant** tile shows a green **Connected** badge when the service
   client can fetch a token (result cached ~60 s).
 
   ![Dashboard with connected tenant tile](images/tool-dashboard.png)

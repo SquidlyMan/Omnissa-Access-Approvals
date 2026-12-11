@@ -108,8 +108,7 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 | **1.1.0** | Decision webhooks, named attribution | `v1.5.6` |
 | **1.0.0** | Initial public release | `v1.0.0` |
 
-Published images: `v1.25.1`, `v1.25.0`, `v1.24.3`, `v1.24.2`, `v1.24.1`, `v1.24.0`, `v1.23.6`, `v1.23.5`, `v1.23.4`, `v1.23.3`, `v1.23.2`, `v1.23.1`, `v1.23.0`, `v1.22.1`, `v1.22.0`, `v1.21.1`, `v1.21.0`, `v1.20.0`, `v1.19.12`, `v1.19.11`, `v1.19.10`, `v1.19.9`, `v1.19.8`, `v1.19.7`, `v1.19.6`, `v1.19.5`, `v1.19.4`, `v1.19.3`, `v1.19.2`, `v1.19.1`, `v1.18.0`, `v1.16.1`, `v1.9.5`, `v1.9.1`,
-`v1.5.6`, `v1.0.0` — plus the moving `latest` tag, which since 1.23.1 points at the newest release. Moving `major.minor` tags stopped at 1.21.x: the updater pins the immutable full version.
+Published images are tagged with the bare version, such as `1.25.1`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
 
 For everything added since v1.2 grouped by capability rather than by release,
 see the companion **Feature Summary** document.
@@ -1928,7 +1927,7 @@ Not applicable — initial release.
 
 # Current Known Limitations
 
-These apply to v1.19.4 and are design boundaries rather than defects.
+These apply to v1.25.1 and are design boundaries rather than defects.
 
 - **Single tenant** — one Omnissa Access tenant per deployment.
 - **Embedded file database** — right for proof-of-concept scale; no clustering
@@ -1950,8 +1949,8 @@ These apply to v1.19.4 and are design boundaries rather than defects.
   what Access uses for authorization. A divergence has been observed once and
   was resolved by recreating the application in Access.
 - **CasaOS "Check and then update" cannot detect updates** for an
-  externally-managed Compose application. Use `compose pull` or the opt-in
-  Watchtower profile.
+  externally-managed Compose application. The tool's own Dashboard shows a
+  newer release. Approve it there, or run `deploy.sh <version>` on the host.
 
 ---
 

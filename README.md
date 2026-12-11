@@ -23,7 +23,7 @@ When a user requests access to an application, Omnissa Access POSTs a callout to
 - **Multi-stage approval chains** — sequential approval by different stages (an Access role, a specific Access group, or one named person), matched by wildcard app-name and/or Access group; approving a non-final stage never contacts Access, rejecting at any stage rejects the whole request immediately, and admins may always decide any stage. Chain-matched requests are exempt from auto-approval rules. Optional Hub Notification on entry and every stage advance — notify-only, never a decision surface ([details](docs/approval-chains.md))
 - **Ownership & escalation** — claim, assign or release a pending request (advisory only: any approver can still decide it), and escalate on a timer to the chat channel *and* the approvers themselves, scoped by app/group, with unactioned claims auto-released ([details](docs/delegation-escalation.md))
 - **Audit trail** recording both the **acting identity** (including chat approvers) and **who the access was for**, so an entry survives the deletion of the request it describes — plus **CSV export**
-- **Notifications** — SMTP email to requestors; webhooks in generic/Slack/Teams formats for new requests, decisions, and access-revoked / app-reopened lifecycle events
+- **Notifications** — SMTP email to requestors; webhooks in generic/Slack/Teams formats for new requests, decisions, escalations, decisions that could not be delivered, access-revoked and app-reopened lifecycle events, and new releases
 - **Ops** — [backup & restore](docs/deployment.md#backup-and-restore) for the database and secrets, log bundle download, syslog export (UDP/TCP/TLS with client certs), and a [dependency health API](docs/deployment.md#monitoring) that separates "the container is down" from "something it depends on is unhealthy" — including detection of approval requests Omnissa Access is waiting on that never reached the queue
 - **Approved updates** — the Dashboard detects newer releases; an administrator approves a version (newer, or older to roll back — below the 1.19.5 security floor only with the version typed again), and a host-side updater pins, pulls, recreates and proves the result by image digest and reported version, rolling back on failure. The container never holds the Docker socket ([details](docs/deployment.md#approved-updates-the-updater))
 - **Role-based access control** — Admin / Approver / Viewer / Auditor, resolved from Omnissa Access group membership ([details](#roles))
@@ -50,10 +50,14 @@ When a user requests access to an application, Omnissa Access POSTs a callout to
 
 ## Quick Start
 
-Pull the image (once published) and run it with an env file and a data volume:
+Pull the image and run it with an env file and a data directory:
 
 ```bash
 docker pull ghcr.io/squidlyman/omnissa-access-approvals:latest
+
+# The container runs as uid 10001, so a bind-mounted directory must belong to it.
+mkdir -p ./data
+sudo chown 10001:10001 ./data
 
 docker run -d --name omnissa-approvals \
   --env-file omnissa-approvals.env \
@@ -88,9 +92,11 @@ Then put a TLS reverse proxy in front (only `POST /api/approvals/new` must be in
 - [Deployment](docs/deployment.md) — Docker/Compose, reverse-proxy requirements, inbound connectivity, ZimaCube
 - [Configuration reference](docs/configuration.md) — every environment variable
 - [Access lifecycle](docs/access-lifecycle.md) — JIT/time-bound grants, decline modes, revoke, allow re-request
+- [Approval chains](docs/approval-chains.md): sequential stages by role, Access group or named person
+- [Ownership and escalation](docs/delegation-escalation.md): claim, assign, release and timed escalation
 - [Actionable Teams approvals](docs/teams-approvals.md) — Adaptive Card + Power Automate workflow setup
 - [Omnissa Access setup](docs/omnissa-access-setup.md) — OAuth clients, Settings > Approvals, per-app approval
-- [Actionable Slack approvals](docs/slack-approvals.md) — Slack app setup, signature verification, approver mapping
+- [Actionable Slack approvals](docs/slack-approvals.md) — Slack app setup, deep-link buttons, who can see and who can act
 - [Monitoring](docs/monitoring.md) — health endpoints, Uptime Kuma and UAG setup, per-component runbook
 - [Troubleshooting](docs/troubleshooting.md) — real failure modes and fixes
 - [SECURITY.md](SECURITY.md) — reporting vulnerabilities, endpoint scope, hardening
@@ -129,7 +135,7 @@ bash scripts/gen-dev-cert.sh
 docker compose -f docker-compose-standalone.yml up -d
 ```
 
-Set `SSL_KEYSTORE_PASSWORD` in `.env` before starting. Port 80 answers every request with a redirect to HTTPS (since 1.23.5; before that it served the application in the clear).
+Set `SSL_KEYSTORE_PASSWORD` in `.env` before starting. The container runs as uid 10001, so the keystore must be readable by it: `chown 10001 config/keystore.p12`, or mode `0644`. Port 80 answers every request with a redirect to HTTPS (since 1.23.5; before that it served the application in the clear).
 
 ### Behind Your Own Reverse Proxy (nginx / NPM / CasaOS)
 
@@ -140,7 +146,7 @@ cp .env.example .env    # APPROVAL_DOMAIN and SSL_KEYSTORE_PASSWORD are unused h
 docker compose -f docker-compose-proxy.yml up -d --build
 ```
 
-The app listens on plain HTTP port `8081`; point your proxy at it. The proxy **must** set `X-Forwarded-Proto`/`X-Forwarded-Host` from its own view of the request — overwriting, never passing a client's copy through — because the app trusts them for `https://` OAuth2 redirect URIs (`server.forward-headers-strategy=framework` is set by default), and the SSE endpoint `/api/approvals/stream` needs `proxy_buffering off`. Once the proxy is the only way in, set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` so the session cookie carries the Secure flag. A complete nginx server block and Nginx Proxy Manager notes are in [docs/deployment.md](docs/deployment.md).
+The app listens on plain HTTP port `8081`; point your proxy at it. The proxy **must** set `X-Forwarded-Proto`/`X-Forwarded-Host` from its own view of the request — overwriting, never passing a client's copy through — because the app trusts them for `https://` OAuth2 redirect URIs (`server.request.header.forwarded.strategy=framework` is set by default), and the SSE endpoint `/api/approvals/stream` needs `proxy_buffering off`. Once the proxy is the only way in, set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` so the session cookie carries the Secure flag. A complete nginx server block and Nginx Proxy Manager notes are in [docs/deployment.md](docs/deployment.md).
 
 If nginx runs directly on the host, change the port mapping in `docker-compose-proxy.yml` to `"127.0.0.1:8081:8081"` so the unencrypted port is not reachable from the LAN; keep `"8081:8081"` if your proxy runs in a container.
 
@@ -154,9 +160,21 @@ sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh
 # first run creates the env file and stops — edit it, then re-run
 ```
 
-Updates are approved in the console: the Dashboard shows the newest published release, an administrator picks a version (newer, or older to roll back), and a host-side updater — installed by `deploy.sh`, never the container — pins the compose file to that exact version, pulls, recreates, and proves the result by image digest and reported version, rolling back if either fails. From the host, `sudo sh deploy.sh 1.22.0` does the same by hand. The image is pinned to an immutable full version, so a bare `docker compose pull` changes nothing. The CasaOS **"Check and then update"** button does **not** work for this container — ZimaOS resolves updates by looking the app up in a CasaOS AppStore, and an externally-managed Compose app is never found there — see [Approved Updates](docs/deployment.md#approved-updates-the-updater) and [CasaOS updates](docs/deployment.md#casaos-check-and-then-update).
+Updates are approved in the console: the Dashboard shows the newest published release, an administrator picks a version (newer, or older to roll back), and a host-side updater — installed by `deploy.sh`, never the container — pins the compose file to that exact version, pulls, recreates, and proves the result by image digest and reported version, rolling back if either fails. From the host, `sudo sh deploy.sh <version>` does the same by hand. The image is pinned to an immutable full version, so a bare `docker compose pull` changes nothing. The CasaOS **"Check and then update"** button does **not** work for this container — ZimaOS resolves updates by looking the app up in a CasaOS AppStore, and an externally-managed Compose app is never found there — see [Approved Updates](docs/deployment.md#approved-updates-the-updater) and [CasaOS updates](docs/deployment.md#casaos-check-and-then-update).
 
-Then add the NPM proxy host `approvals.example.com` → `http://<nas-ip>:8081`. If NPM returns 502 and its access log shows requests arriving from a `172.x` Docker-bridge address, the LAN-only rule is dropping proxy traffic — insert an accept for the bridge network above the drop: `iptables -I DOCKER-USER -p tcp --dport 8081 -s 172.16.0.0/12 -j ACCEPT` (and add a matching `ExecStart` line to the systemd unit).
+Then add the NPM proxy host `approvals.example.com` pointing at `http://<nas-ip>:8081`.
+
+If NPM returns 502 and its access log shows requests from a `172.x` Docker-bridge address, the LAN-only rule is dropping proxy traffic. Allow the bridge network with a drop-in. deploy.sh rewrites the unit file on every run but leaves drop-ins alone.
+
+```bash
+sudo mkdir -p /etc/systemd/system/omnissa-approvals-fw.service.d
+sudo tee /etc/systemd/system/omnissa-approvals-fw.service.d/bridge.conf <<'EOF'
+[Service]
+ExecStart=/bin/sh -c 'iptables -C DOCKER-USER -p tcp --dport 8081 -s 172.16.0.0/12 -j ACCEPT 2>/dev/null || iptables -I DOCKER-USER -p tcp --dport 8081 -s 172.16.0.0/12 -j ACCEPT'
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart omnissa-approvals-fw.service
+```
 
 ---
 
@@ -167,7 +185,7 @@ Uses an embedded H2 database and runs without Docker. Requires Java 17 (Node/npm
 ```bash
 cp config/application-local.properties.example config/application-local.properties
 # fill in the required values, then:
-./mvnw spring-boot:run -Dspring.config.additional-location=file:./config/ -Dspring.profiles.active=local
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 Open `http://localhost:8081`. To iterate on the frontend without a full Maven build, run the Vite dev server separately after the first Maven build has populated `src/main/resources/static/`:
@@ -203,8 +221,8 @@ Authorization is driven by **Omnissa Access group membership**, mapped to four r
 
 | Role | Can |
 |---|---|
-| **Admin** | Manage users, auto-approval rules, tenant configuration and the log bundle; delete requests; everything below |
-| **Approver** | Decide requests — approve, reject, revoke, revoke-and-block, allow re-request |
+| **Admin** | Manage users, auto-approval rules, approval chains, tenant configuration and the log bundle; approve updates; delete requests; everything below |
+| **Approver** | Decide requests: approve, reject, revoke, revoke-and-block, allow re-request. Claim, assign, release and escalate them |
 | **Viewer** | Read the queue, request details, statistics, rules and the audit trail *on screen* — no CSV export |
 | **Auditor** | The audit trail only, including its CSV export — no live queue, no decisions |
 
@@ -236,7 +254,7 @@ Notes that matter in practice:
 
 | Layer | Technology |
 |---|---|
-| Backend | Java 17, Spring Boot 4.1, Spring Security |
+| Backend | Java 17 language level on an Eclipse Temurin 25 runtime, Spring Boot 4.2, Spring Security |
 | Database | H2 embedded (file-backed, survives restarts) |
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Live updates | Server-Sent Events (SSE) |

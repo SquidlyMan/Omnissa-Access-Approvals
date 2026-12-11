@@ -33,7 +33,8 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
 ![Approval Chains page](images/tool-approval-chain.png)
 
 - **Name**, an optional **app name pattern** (`*` wildcard, same syntax as
-  auto-rules) and an optional **Access group** — at least one of the two
+  auto-rules) and an optional **group name**, matched against the group names
+  Access sends in the callout, not a group id. At least one of the two
   criteria is required, or the chain matches nothing (the same reasoning that
   makes an empty MATCH auto-rule select nothing rather than everything).
 - An ordered list of **stages**, each requiring either:
@@ -70,7 +71,7 @@ transaction, then confirms.
   precedent used elsewhere in this tool, so a chain whose stage requirement can
   no longer be satisfied (e.g. an Access group was deleted) is never a dead
   end.
-- A **role** stage: anyone whose session holds that role.
+- A **role** stage: anyone whose session holds that role and may decide requests. Deciding always needs the Admin or Approver role. A `ROLE_VIEWER` or `ROLE_AUDITOR` stage can therefore only be decided by someone who also holds Approver, or by an admin.
 - A **group** stage: anyone resolved, live, as a member of that Access group.
   **Local (non-OIDC) accounts can never satisfy a group stage** — they carry no
   Access group membership to check, so this fails closed for them by design.
@@ -88,6 +89,9 @@ skipped, not treated as an error).
   `OMNISSA_ROLE_MAP`, resolved to their members — reuses the role map you
   already have, no separate recipient list to maintain.
 - **Group stage recipients**: that group's members, directly.
+- **Person stage recipients**: that person, if they are a member of a group
+  mapped in `OMNISSA_ROLE_MAP`. Someone outside every mapped group is not
+  notified.
 - These notifications are **informational only**. Deciding a request always
   happens by signing in to this tool — never from an action button on the
   notification itself. This is deliberate: a decision made from a notification
@@ -97,9 +101,11 @@ skipped, not treated as an error).
 
 ## What's not here yet
 
-- **No per-stage timeout or escalation.** A stage nobody acts on is covered
-  only by the ordinary whole-request expiry auto-rule, exactly like an
-  unstaged pending request.
+- **No per-stage timeout or escalation.** A stage nobody acts on is handled
+  by the same whole-request expiry rule as an unstaged pending request. If
+  that rule has an escalation interval, the request is escalated once, to the
+  chat channel and the Approver and Admin pool. The stage's own approvers are
+  not targeted, and a later stage does not escalate again.
 - **Bulk "decide all pending" skips chained requests.** Deciding a specific
   stage's approver can't be a bulk action by definition; a chained request is
   logged and left for individual decision. (Unchained requests in a bulk action
