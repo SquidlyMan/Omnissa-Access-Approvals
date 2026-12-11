@@ -1,8 +1,11 @@
 package com.omnissa.access.approval.security;
 
+import com.omnissa.access.approval.repository.OmnissaServerRepository;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -54,10 +57,21 @@ public class CalloutAuthenticationGuard {
               3. No tenant yet? Remove or comment out OMNISSA_BOOTSTRAP_URL. This \
             check exists only once a tenant is named; without one there is no \
             entitlement an injected request could reach, and the container \
-            starts with local sign-in alone.
+            starts with local sign-in alone. This does not help when a tenant \
+            is stored in the application database; use option 1 or 2 then.
+
+            Tenant found: %s.
 
             Startup is refused rather than continuing, because an open ingest \
             path that nobody chose is worth interrupting a deployment for.""";
+
+    /** Returned to an admin who tries to save a tenant while ingest would be anonymous. */
+    static final String SAVE_REFUSED = "Set OMNISSA_API_USERNAME and OMNISSA_API_PASSWORD "
+            + "(and the same pair under Settings -> Approvals in the Omnissa Access console), "
+            + "then recreate the container, before saving a tenant. With a tenant and no "
+            + "callout credentials, POST /api/approvals/new would accept anonymous requests, "
+            + "and the next start would be refused. OMNISSA_API_ALLOW_UNAUTHENTICATED=true "
+            + "declares anonymous ingest instead, for a closed lab only.";
 
     @Value("${omnissa.api.username:}")
     private String username;
@@ -86,6 +100,16 @@ public class CalloutAuthenticationGuard {
     @Value("${omnissa.bootstrap.url:}")
     private String tenantUrl;
 
+    /**
+     * The tenant saved through {@code /api/config/server}. Until 1.25.2 this
+     * check read only {@code OMNISSA_BOOTSTRAP_URL}, so an install that named
+     * its tenant through the API instead started with the callout endpoint
+     * open. A provider, because the check also runs in contexts with no
+     * database, where only the variable can name a tenant.
+     */
+    @Autowired
+    private ObjectProvider<OmnissaServerRepository> servers;
+
     private boolean anonymousIngest;
 
     /**
@@ -106,8 +130,9 @@ public class CalloutAuthenticationGuard {
 
     @PostConstruct
     void check() {
-        boolean tenantConfigured = tenantUrl != null && !tenantUrl.isBlank();
-        boolean credentialsSet = username != null && !username.isBlank();
+        String tenantSource = tenantSource();
+        boolean tenantConfigured = tenantSource != null;
+        boolean credentialsSet = credentialsSet();
         anonymousIngest = tenantConfigured && !credentialsSet;
         weakPassword = credentialsSet ? weakness(username, password) : null;
         if (weakPassword != null) {
@@ -117,9 +142,44 @@ public class CalloutAuthenticationGuard {
             return;
         }
         if (!allowUnauthenticated) {
-            throw new IllegalStateException(MESSAGE);
+            throw new IllegalStateException(MESSAGE.formatted(tenantSource));
         }
         warn();
+    }
+
+    /**
+     * Every place a tenant is named, or null when none is. Both are reported
+     * when both exist, so that removing the variable is not suggested as a way
+     * out while a stored tenant would still trip the check.
+     */
+    private String tenantSource() {
+        boolean variable = tenantUrl != null && !tenantUrl.isBlank();
+        OmnissaServerRepository repository = servers == null ? null : servers.getIfAvailable();
+        boolean stored = repository != null && repository.findAll().stream()
+                .anyMatch(server -> server.getUrl() != null && !server.getUrl().isBlank());
+        String storedText = "a tenant stored in the application database (saved through "
+                + "/api/config/server, seeded from OMNISSA_BOOTSTRAP_URL on an earlier start, "
+                + "or restored from a backup)";
+        if (variable && stored) {
+            return "OMNISSA_BOOTSTRAP_URL, and " + storedText;
+        }
+        if (variable) {
+            return "OMNISSA_BOOTSTRAP_URL";
+        }
+        return stored ? storedText : null;
+    }
+
+    private boolean credentialsSet() {
+        return username != null && !username.isBlank();
+    }
+
+    /**
+     * Why saving a tenant now would leave the callout endpoint open, or null
+     * when it would not. Checked before the save, because the start-up check
+     * would only catch it at the next restart, which is usually an upgrade.
+     */
+    public String refusalToSaveTenant() {
+        return credentialsSet() || allowUnauthenticated ? null : SAVE_REFUSED;
     }
 
     /**

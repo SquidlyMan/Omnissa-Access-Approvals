@@ -41,10 +41,12 @@ These three seed the tenant record on first start, and only while none is
 stored. On an existing install, changing them does not change the stored
 tenant or rotate the secret. An Admin changes those with `PUT /api/config/server`.
 
-The callout check reads only `OMNISSA_BOOTSTRAP_URL`. If you set the tenant
-through `/api/config/server` instead, set `OMNISSA_API_USERNAME` and
-`OMNISSA_API_PASSWORD` anyway. Nothing refuses to start without them on that
-route.
+The callout check counts a tenant either way: named in `OMNISSA_BOOTSTRAP_URL`
+or saved through `/api/config/server`. Since 1.25.2, saving one through the API
+is refused until `OMNISSA_API_USERNAME` is set, with its password, or
+`OMNISSA_API_ALLOW_UNAUTHENTICATED=true`. A start with a stored tenant and no
+credentials is refused like one with the variable set. Before 1.25.2 only the
+variable was checked.
 
 ## First-Run Local Admin (bootstrap)
 
@@ -276,7 +278,7 @@ sign-in; nothing needs resetting by hand.
 
 | Variable | Default | Description |
 |---|---|---|
-| `OMNISSA_API_USERNAME` | — | HTTP Basic auth on `POST /api/approvals/new`. Configure the same username/password in the Access console under **Settings > Approvals**. **Required once `OMNISSA_BOOTSTRAP_URL` is set** — the application refuses to start without either this or `OMNISSA_API_ALLOW_UNAUTHENTICATED`. The `OPTIONS` probe Access sends is challenged too, by default. That challenge is what makes Access send credentials; see `OMNISSA_API_CHALLENGE_OPTIONS` |
+| `OMNISSA_API_USERNAME` | — | HTTP Basic auth on `POST /api/approvals/new`. Configure the same username/password in the Access console under **Settings > Approvals**. **Required once a tenant is named**, in `OMNISSA_BOOTSTRAP_URL` or saved through `/api/config/server`. The application refuses to start without either this or `OMNISSA_API_ALLOW_UNAUTHENTICATED`. The `OPTIONS` probe Access sends is challenged too, by default. That challenge is what makes Access send credentials; see `OMNISSA_API_CHALLENGE_OPTIONS` |
 | `OMNISSA_API_PASSWORD` | — | Password paired with `OMNISSA_API_USERNAME`. Make it long and random (`openssl rand -base64 32`): nobody types it, and it is all that protects the one endpoint facing the internet. Under 16 characters, blank, or equal to the username is logged as weak at startup and hourly (since 1.24.0); it is reported, not refused |
 | `OMNISSA_API_ALLOW_UNAUTHENTICATED` | `false` | Accept unauthenticated callouts on a tenant-configured install. Only appropriate where the endpoint genuinely cannot be reached from anywhere untrusted; a warning is logged hourly while it is set |
 | `OMNISSA_API_CHALLENGE_OPTIONS` | `true` | Challenge the `OPTIONS` probe Access sends, rather than exempting it. **This is what makes Access authenticate at all** — see [How Access decides to send credentials](#how-access-decides-to-send-credentials). Setting it `false` restores the old exempt behaviour and Access stops sending credentials |
@@ -285,8 +287,9 @@ sign-in; nothing needs resetting by hand.
 
 > ### ⚠️ The callout endpoint will not start unauthenticated
 >
-> Once `OMNISSA_BOOTSTRAP_URL` names a tenant, the application refuses to start
-> unless `OMNISSA_API_USERNAME` is set or `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`.
+> Once a tenant is named, in `OMNISSA_BOOTSTRAP_URL` or saved through
+> `/api/config/server`, the application refuses to start unless
+> `OMNISSA_API_USERNAME` is set or `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`.
 >
 > `POST /api/approvals/new` is the one path that has to face the internet,
 > because the Access cloud does the POSTing. Left open, anything that reaches

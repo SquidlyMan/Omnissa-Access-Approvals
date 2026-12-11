@@ -23,7 +23,6 @@ set -eu
 
 APP_DIR="${APP_DIR:-/media/ZIMARAID/omnissa-approvals}"
 BACKUP_DIR="${BACKUP_DIR:-/media/ZIMARAID/Backups/OmnissaApprovals}"
-COMPOSE="$APP_DIR/src/deploy/zimacube/docker-compose.yml"
 CONTAINER="${CONTAINER:-omnissa-approvals}"
 KEEP=14
 QUIESCE=0
@@ -57,10 +56,19 @@ fi
 RESTART_NEEDED=0
 if [ "$QUIESCE" = "1" ]; then
   echo "Stopping $CONTAINER for a consistent snapshot…"
-  docker compose -f "$COMPOSE" stop >/dev/null 2>&1 || docker stop "$CONTAINER" >/dev/null 2>&1 || true
+  # The container itself, not a compose project. Until 1.25.2 this pointed
+  # compose at the repository's file, which governs nothing once CasaOS owns
+  # the app: the stop succeeded without stopping anything, and the live copy
+  # was labelled quiesced. Up to 60 s, because an open event stream holds a
+  # graceful shutdown for about 30 s.
+  docker stop -t 60 "$CONTAINER" >/dev/null 2>&1 || true
   RESTART_NEEDED=1
   # Bring the app back even if the copy below fails.
-  trap 'docker compose -f "$COMPOSE" start >/dev/null 2>&1 || docker start "$CONTAINER" >/dev/null 2>&1 || true; cleanup' EXIT
+  trap 'docker start "$CONTAINER" >/dev/null 2>&1 || true; cleanup' EXIT
+  if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]; then
+    echo "ERROR: $CONTAINER is still running, so this copy would not be quiesced. No backup taken." >&2
+    exit 1
+  fi
 fi
 
 # --- collect state ----------------------------------------------------------
@@ -83,7 +91,7 @@ cp "$APP_DIR/src/deploy/zimacube/.env" "$STAGE/compose.env" 2>/dev/null || true
 
 if [ "$RESTART_NEEDED" = "1" ]; then
   echo "Starting $CONTAINER…"
-  docker compose -f "$COMPOSE" start >/dev/null 2>&1 || docker start "$CONTAINER" >/dev/null 2>&1 || true
+  docker start "$CONTAINER" >/dev/null 2>&1 || true
   trap cleanup EXIT
 fi
 

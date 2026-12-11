@@ -132,7 +132,7 @@ const CONFIG_VARS: ConfigVar[] = [
   { name: 'OMNISSA_UI_DISCLAIMER_DISABLED', def: 'false', purpose: 'true removes the legal & non-production disclaimer from the login page and shows nothing there — wins over a custom notice; logged at startup.' },
   { name: 'OMNISSA_UI_LOGIN_NOTICE', def: '—', purpose: 'Your own login-page notice in the disclaimer\'s place (plain text; a literal \\n is a line break). Ignored while the disclaimer is disabled.' },
   { name: 'OMNISSA_UI_LOGIN_NOTICE_TITLE', def: 'Notice', purpose: 'Heading above the custom notice.' },
-  { name: 'OMNISSA_API_USERNAME', def: '—', purpose: 'Username for HTTP Basic authentication on the approval callout API. Required once OMNISSA_BOOTSTRAP_URL names a tenant.' },
+  { name: 'OMNISSA_API_USERNAME', def: '—', purpose: 'Username for HTTP Basic authentication on the approval callout API. Required once a tenant is named, in OMNISSA_BOOTSTRAP_URL or saved through /api/config/server.' },
   { name: 'OMNISSA_API_PASSWORD', def: '—', purpose: 'Password for callout API Basic authentication. Required once a tenant is configured. Use a long random value.' },
   { name: 'OMNISSA_API_RATE_LIMIT', def: '60', purpose: 'Callout requests per minute per source IP; 0 disables rate limiting.' },
   { name: 'OMNISSA_API_ALLOW_UNAUTHENTICATED', def: 'false', purpose: 'true accepts unauthenticated callouts on a tenant-configured install. Only for an endpoint nothing untrusted can reach. A warning is logged hourly while it is set.' },
