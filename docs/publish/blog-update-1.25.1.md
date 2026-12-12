@@ -140,11 +140,19 @@ earlier releases belong to root, and the new user cannot write to them:
 - **ZimaCube, or any host with the bundled updater:** update the host's copy
   of the repository first, then approve the update on the Dashboard as usual.
   The updater hands the directories over, and back again if it rolls back. To
-  update the copy, run this in its `src` directory:
+  update the copy on a ZimaCube, run this in its `src` directory:
 
   ```bash
-  git pull
+  sudo git fetch --tags --force origin
+  sudo git reset --hard origin/main
   ```
+
+  On another host, run the same two commands without `sudo`, as the user who
+  owns the checkout, then re-run `sudo sh deploy/updater/install.sh` so the
+  host gets the new updater. If `git status` lists modified files there, run
+  `git stash` first and `git stash pop` afterwards. A plain `git pull` no
+  longer works on a copy made before 11 December 2026, because the
+  repository's history was rewritten that day.
 - **Any other Compose install:** run the one-line `chown` the container prints,
   once. It is also in the deployment guide.
 - **To stay on root:** add `user: "0:0"` to the service.

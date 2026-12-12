@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The repository's git history was rewritten on 11 December 2026** to
+  remove personal details from old commits. Commits and tags have new IDs,
+  tag names are unchanged, and a fresh clone needs nothing. A clone made
+  before that date cannot be updated with `git pull`. With default settings,
+  recent Git stops with "Need to specify how to reconcile divergent
+  branches"; other settings or an older Git may start a merge or a rebase
+  instead, so run `git merge --abort` or `git rebase --abort` first if one
+  started. Bring the clone across with:
+
+  ```bash
+  git fetch --tags --force origin
+  git reset --hard origin/main
+  ```
+
+  `reset --hard` discards changes to tracked files. If `git status` lists
+  modified files, such as a compose file prepared for the updater, run
+  `git stash` first and, unless it reported no local changes, `git stash pop`
+  afterwards. If you committed changes of your own, run
+  `git branch before-rewrite` first so they stay reachable. Run the commands
+  as the user who owns the checkout. On a ZimaCube that is root, so run them
+  with `sudo` in `/media/ZIMARAID/omnissa-approvals/src`. `deploy.sh` also
+  moves `src` across whenever it is run by hand; approving an update in the
+  console does not touch `src`.
 - **The image build retries apt downloads.** Both `apt-get` calls in the
   Dockerfile's runtime stage now pass `-o Acquire::Retries=5`. On 1 December
   the Ubuntu mirrors timed out from GitHub's runners and both architecture
@@ -16,6 +39,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **React Router 7.18.7** (was 7.18.6). The frontend build also moves to Vite
   8.4.0 (was 8.3.8) and `@types/react` 19.3.3 (was 19.3.0).
 - The CodeQL workflow uses `github/codeql-action` 4.39.5 (was 4.39.4). CI only.
+
+### Removed
+
+- **Images 1.5.7 to 1.13.0 are no longer in the registry**, together with the
+  moving `1.5` to `1.13` minor tags and the `sha-` tags built from the same
+  commits, all from July 2026. Images 1.5.0 to 1.5.6 remain. A host still
+  running one of the removed versions keeps running, but cannot pull it
+  again. Those versions predate the updater, which arrived in 1.22.0: change
+  the image tag to a current release by hand and follow the upgrade notes on
+  the way, 1.24.0's in particular.
 
 ### Security
 
@@ -254,8 +287,12 @@ earlier release belongs to root, and the new user (uid 10001) cannot write to
 it. What to do depends on how the tool is run:
 
 - **ZimaCube, or any host with the bundled updater:** update the host's
-  checkout first (`git pull` in the `src` directory, or re-run
-  `deploy/updater/install.sh`), then approve 1.24.0 in the console as usual.
+  checkout first, then approve 1.24.0 in the console as usual. On a ZimaCube,
+  run `sudo git fetch --tags --force origin` and then
+  `sudo git reset --hard origin/main` in the `src` directory. On another
+  host, run the same two commands without `sudo`, as the user who owns the
+  checkout, with `git stash` before and `git stash pop` after if `git status`
+  lists modified files, then re-run `sudo sh deploy/updater/install.sh`.
   The new `update.sh` hands the directories to the image's user before it
   starts the container, and hands them back if it has to roll back. Approving
   1.24.0 with the OLD `update.sh` is safe but does not upgrade: the container
@@ -333,7 +370,8 @@ missing, and the appliance updater probed the wrong address. The suite is
   (`docker port`), with the route as the fallback for a port published on
   every address. `OMNISSA_UPDATE_HEALTH_URL` and `deploy.conf`'s `LAN_IP`
   still override. The scripts run from the host's checkout, so a ZimaCube
-  picks this up on its next `git pull` of `src`, not on the image update.
+  picks this up the next time `src` is updated, which `deploy.sh` does
+  whenever it is run, not on the image update.
 
 ### Documentation
 

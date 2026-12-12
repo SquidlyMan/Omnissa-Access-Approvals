@@ -69,9 +69,15 @@ with status 78 before Java starts and changes nothing.
 
 - **ZimaCube or a host with the bundled updater.** The updater that ran was the
   old one: it rolled back, and the previous version is running. Update the
-  host's checkout (`git -C /media/ZIMARAID/omnissa-approvals/src pull`, or
-  re-run `deploy/updater/install.sh` elsewhere), then approve the version
-  again. The new `update.sh` hands the directories over before the start.
+  host's checkout, then approve the version again. On a ZimaCube, run
+  `sudo git fetch --tags --force origin` and then
+  `sudo git reset --hard origin/main` in
+  `/media/ZIMARAID/omnissa-approvals/src`. Elsewhere, run the same two
+  commands without `sudo` in your checkout, with `git stash` before and
+  `git stash pop` after if `git status` lists modified files, then re-run
+  `sudo sh deploy/updater/install.sh`. A plain `git pull` fails on a checkout
+  made before 11 December 2026, when the repository's history was rewritten.
+  The new `update.sh` hands the directories over before the start.
 - **Any other Compose install.** Run the `chown` line from the message once;
   it is also under [The container user](deployment.md#the-container-user).
 - **Standalone TLS.** If the message does not appear but Java cannot read the
