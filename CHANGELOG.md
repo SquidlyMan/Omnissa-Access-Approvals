@@ -5,7 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.25.2] - 2026-12-12
+
+A security and fix release. One change needs action before upgrading: an
+install whose tenant is stored in the application, rather than named in
+`OMNISSA_BOOTSTRAP_URL`, and that has no callout credentials will not start
+on this release, and the updater rolls back. See Security below. Spring Boot
+stays at 4.2.0; 4.2.1 follows in 1.25.3. The suite is 530 tests (7 new).
 
 ### Changed
 
@@ -37,7 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the Ubuntu mirrors timed out from GitHub's runners and both architecture
   builds failed until a rerun. The image content is unchanged.
 - **React Router 7.18.7** (was 7.18.6). The frontend build also moves to Vite
-  8.4.0 (was 8.3.8) and `@types/react` 19.3.3 (was 19.3.0).
+  8.4.1 (was 8.3.8), `@vitejs/plugin-react` 6.3.1 (was 6.3.0) and
+  `@types/react` 19.3.3 (was 19.3.0).
+- **Maven wrapper 3.10.3** (was 3.10.2). Build only.
 - The CodeQL workflow uses `github/codeql-action` 4.39.5 (was 4.39.4). CI only.
 
 ### Removed
@@ -82,9 +90,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Adaptive Card like the others.
 - **The decision e-mails name the product correctly.** Their footer said
   "Omnissa Access Approval Tool"; it now says "Access Approval Tool for
-  Omnissa". The image's title and description labels, the Intelligent Hub
-  button, the ZimaCube script headers and the development certificate now use
-  the same name.
+  Omnissa". The image's title and description labels, the ZimaCube script
+  headers and the development certificate now use the same name, and the
+  Intelligent Hub button reads "Open in Access Approval Tool" (it said "Open
+  in Approval Tool").
 - **The bundled Compose files now pass all of `.env` to the app.** The three
   root Compose files passed a fixed list of variables. That list left out
   `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, so an install that named
@@ -385,7 +394,7 @@ A dependency, hardening and shutdown release, shaped by a code review of the
 whole repository. The suite is 513 tests (41 new).
 
 ### Security
-- **The local sign-in throttle has been inert since it shipped in 1.19.2, and so has the custom post-login redirect.** The form-login block set its success and failure handlers and then called `defaultSuccessUrl("/")` and `failureUrl("/login?error=true")` after them — and each of those *replaces* the handler with a stock one; that is how Spring Security's configurer implements the two calls. So no failed or successful local sign-in ever reached `LoginThrottle`, the break-glass password form was never slowed down, and the redirect after sign-in was Spring's absolute-URL one. The two calls are gone; the handlers carry both URLs themselves. A test spies on the throttle through the real filter chain and checks that a failure and a success both reach it.
+- **The local sign-in throttle has been inert since it shipped in 1.19.0, and so has the custom post-login redirect.** The form-login block set its success and failure handlers and then called `defaultSuccessUrl("/")` and `failureUrl("/login?error=true")` after them — and each of those *replaces* the handler with a stock one; that is how Spring Security's configurer implements the two calls. So no failed or successful local sign-in ever reached `LoginThrottle`, the break-glass password form was never slowed down, and the redirect after sign-in was Spring's absolute-URL one. The two calls are gone; the handlers carry both URLs themselves. A test spies on the throttle through the real filter chain and checks that a failure and a success both reach it.
 - **The standalone HTTPS mode's plain port served the whole application in the clear.** `docker-compose-standalone.yml` publishes port 80 as "redirects to HTTPS", but the HTTP connector only carried a redirect port; nothing told Tomcat that any request had to be confidential, so `http://host/` served the login form and every API call unencrypted. A `CONFIDENTIAL` transport constraint on `/*` now makes port 80 answer every request with a 302 to the same path over HTTPS, and a test starts the real connector to prove it. Not relevant to the Caddy or reverse-proxy modes, where the container never serves the public port.
 - **The tenant service-client secret was returned to administrators.** `GET /api/config/server`, and the echo from `POST` and `PUT`, included `clientSecret` — a Super Admin credential for the tenant — in clear. The field is write-only now: accepted on `POST` (required) and `PUT` (blank keeps the stored one), never written out. The OpenAPI document marks it `writeOnly`.
 - **Requester e-mails rendered callout fields and the decision note as HTML.** The requester's name and the application's name come from the callout, the note is whatever the approver typed, and the templates interpolated all of them raw into a `text/html` message, so a note of `<a href="…">Re-enter your password</a>` reached the requester as a link from the tool's own sender address. The mail configuration now HTML-escapes every `${…}`; a request without directory attributes no longer breaks the template (it rendered an empty mail before).
