@@ -1,6 +1,6 @@
 ---
 title: "Access Approval Tool for Omnissa"
-subtitle: "Release Notes — v1.25.1 and complete version history"
+subtitle: "Release Notes — v1.25.2 and complete version history"
 author: "Dean Flaming (SquidlyMan)"
 date: "MIT License"
 ---
@@ -60,6 +60,7 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 
 | Version | Theme | First shipped in |
 |---|---|---|
+| **1.25.2** | Security and fixes: the callout check counts a tenant saved in the application (⚠ upgrade note); `restore.sh` and `backup.sh --quiesce` stop the real container; Teams gets the expiry card; the bundled Compose files pass all of `.env` | `v1.25.2` |
 | **1.25.1** | Maintenance: swagger-ui 5.36.0 for the API reference page; Maven 3.10.2 for the build; no change in behaviour | `v1.25.1` |
 | **1.25.0** | Platform: Spring Boot 4.2.0 (Spring Framework 7.1.0, Spring Security 7.2.0), springdoc 3.2.1, swagger-ui 5.35.1, React Router 7.18.6, Tailwind CSS 4.3.5; no change in behaviour | `v1.25.0` |
 | **1.24.3** | Security: image rebuilt on Temurin 25.0.5.1, which fixes CVE-2026-114938, CVE-2026-114940 and CVE-2026-114941; the 1.24.2 stopgap flag removed | `v1.24.3` |
@@ -111,10 +112,67 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 | **1.1.0** | Decision webhooks, named attribution | `v1.5.6` |
 | **1.0.0** | Initial public release | `v1.0.0` |
 
-Published images are tagged with the bare version, such as `1.25.1`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
+Published images are tagged with the bare version, such as `1.25.2`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
 
 For everything added since v1.2 grouped by capability rather than by release,
 see the companion **Feature Summary** document.
+
+---
+
+# What's New in Access Approval Tool v1.25.2
+
+A security and fix release. Spring Boot stays at 4.2.0 and Tomcat at 11.0.29;
+Spring Boot 4.2.1 follows in 1.25.3. The suite is 530 tests.
+
+> **⚠ Upgrade note — a tenant stored in the application needs callout
+> credentials.** If your tenant is stored in the application's database
+> rather than named in `OMNISSA_BOOTSTRAP_URL` (saved through
+> `POST /api/config/server`, seeded by the variable on an earlier start and
+> the variable since removed, or restored from a backup), you have not set
+> `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, and
+> `OMNISSA_API_ALLOW_UNAUTHENTICATED` is not `true`, 1.25.2 will not start.
+> The host updater then rolls back; without it, the container stops at
+> startup. Set the pair in the env file and under
+> **Settings > Approvals** in the Access console first, or set
+> `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab. An install that
+> names its tenant in `OMNISSA_BOOTSTRAP_URL` already needed the pair and is
+> not affected.
+
+- **The callout check counts a tenant saved in the application.** It read
+  only `OMNISSA_BOOTSTRAP_URL`, so an install that saved its tenant through
+  the API started with `POST /api/approvals/new` open and no warning. Saving a
+  tenant is now refused until the callout credentials are set, and a start
+  with a stored tenant and none is refused.
+- **`restore.sh` stops the running container before it replaces the
+  database.** Once CasaOS owns the app, the repository's Compose file governs
+  nothing, so the old stop did nothing and the database was swapped under the
+  running app. It now stops the container itself and refuses to continue if
+  it is still running. `backup.sh --quiesce` had the same flaw and is fixed
+  the same way. With no container at all, `restore.sh` restores the files and
+  says to run `deploy.sh`.
+- **Teams receives the "decision could not be delivered" message** as an
+  Adaptive Card. It was the one lifecycle message still sent as bare text,
+  which a Power Automate workflow drops without error.
+- **The bundled Compose files pass all of `.env` to the app.** They passed a
+  fixed list that left out the callout credentials, the role map and every
+  optional setting, so an install that named a tenant refused to start.
+- **The product name is consistent:** the decision e-mail footer, the image
+  labels and the ZimaCube script headers say "Access Approval Tool for
+  Omnissa", and the Intelligent Hub button reads "Open in Access Approval
+  Tool" (it said "Open in Approval Tool").
+- **Every document was checked against the code**, with about 180
+  corrections. The Quick Start now creates the data directory and gives it to
+  uid 10001; without that, a first `docker run` on Linux stops at the
+  permission check. The proof-of-concept walkthrough no longer stops at
+  startup. The callout credentials are described as required once a tenant
+  is named, and approvers as able to decide, revoke, lift blocks, escalate
+  and export. The changelog lists the rest.
+- **Build and CI:** React Router 7.18.7, Vite 8.4.1, `@vitejs/plugin-react`
+  6.3.1, `@types/react` 19.3.3, Maven 3.10.3, retried apt downloads in the
+  image build, and `github/codeql-action` 4.39.5.
+- **The repository's git history was rewritten on 11 December 2026.** A clone
+  made before then cannot `git pull`; the changelog gives the two commands
+  that bring it across. Images 1.5.7 to 1.13.0 were removed from the registry.
 
 ---
 
@@ -335,7 +393,7 @@ a handful of things that were never quite true.
 
 ### Fixes in this release
 
-- **The local sign-in throttle, shipped in 1.19.2, never ran.** Two stock
+- **The local sign-in throttle, shipped in 1.19.0, never ran.** Two stock
   calls written after the custom handlers replaced them — that is how Spring
   Security implements them — so no failed or successful local sign-in ever
   reached the throttle, and the break-glass password form was never slowed
@@ -1935,7 +1993,7 @@ Not applicable — initial release.
 
 # Current Known Limitations
 
-These apply to v1.25.1 and are design boundaries rather than defects.
+These apply to v1.25.2 and are design boundaries rather than defects.
 
 - **Single tenant** — one Omnissa Access tenant per deployment.
 - **Embedded file database** — right for proof-of-concept scale; no clustering
@@ -1975,6 +2033,8 @@ Planned work, in the order it is likely to land. No commitment to dates.
 
 ## Fixes
 
+- **Spring Boot 4.2.1** with Spring Security 7.2.1 and Tomcat 11.0.30, in
+  1.25.3.
 - **A short demonstration recording** for the repository landing page.
 
 ## Recently shipped from this list
