@@ -590,8 +590,11 @@ given. Decline it first; a decided record deletes harmlessly.
 ### 2.15 API Hardening
 
 - **Basic authentication** on the inbound callout endpoint. Since 1.19.5 it is
-  required once a tenant is configured. It uses the Username/Password fields in
-  the Access approvals settings. Access's OPTIONS
+  required once a tenant is configured. Since 1.25.2 a tenant stored in the
+  application counts as well as one named in `OMNISSA_BOOTSTRAP_URL`, and
+  saving a tenant through `POST /api/config/server` without the credentials is
+  refused, unless `OMNISSA_API_ALLOW_UNAUTHENTICATED=true`. It uses the
+  Username/Password fields in the Access approvals settings. Access's OPTIONS
   probe is challenged like the POST once credentials are set (since 1.19.9;
   `OMNISSA_API_CHALLENGE_OPTIONS=false` restores the exemption). A body over
   256 KB is refused with 413 before it is read (1.23.5).
@@ -629,7 +632,10 @@ and prompt a retry instead.
 - **Backup and restore** — `deploy/zimacube/backup.sh` archives the H2 database
   and the env file with verification, retention, and a manifest recording the
   running image digest. Archives contain secrets and are written `0600` inside a
-  `0700` directory; treat a copy as equivalent to the env file.
+  `0700` directory; treat a copy as equivalent to the env file. `restore.sh` and
+  `backup.sh --quiesce` stop the container by name and refuse to go on if it is
+  still running (1.25.2). Before that they could leave the app running on a
+  CasaOS install.
 
 ### 2.18 Built-In Help
 

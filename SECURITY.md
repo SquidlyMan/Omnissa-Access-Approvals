@@ -36,8 +36,12 @@ The **only endpoints served without a session** are:
   Access callout endpoint. It uses HTTP Basic auth instead of a session. Once
   a tenant is configured, Basic auth is required. Since 1.19.5 the application
   refuses to start without `OMNISSA_API_USERNAME` set, unless
-  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` is set. Before a tenant is
-  configured nothing is demanded, because there is no entitlement to reach.
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` is set. Since 1.25.2 a tenant
+  stored in the application counts as well as one named in
+  `OMNISSA_BOOTSTRAP_URL`, and saving a tenant through
+  `POST /api/config/server` is refused under the same condition. Before a
+  tenant is configured nothing is demanded, because there is no entitlement
+  to reach.
   The endpoint is per-IP rate-limited, with HTTP 429 on excess. A body over
   256 KB is refused with 413 before it is read. The `OPTIONS` probe is
   challenged like the POST by default, since 1.19.9.

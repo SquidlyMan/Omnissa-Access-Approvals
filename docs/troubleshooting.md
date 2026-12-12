@@ -44,12 +44,21 @@ in the callout-security block); it now carries it once.
 grep -nE '^[# ]*OMNISSA_API_(USERNAME|PASSWORD)=' omnissa-approvals.env
 ```
 
+Also check the Compose file. Copies of the repository's root Compose files
+from before 1.25.2 pass a fixed list of variables without the pair, so values
+in `.env` never reach the app. Add the two under the service's
+`environment:`, or add `env_file: [.env]` as the 1.25.2 files do.
+
 This is deliberately a refusal rather than a warning. An open ingest path that
 nobody chose is worth interrupting a deployment for, and a warning in a log is
 not read at the moment it matters.
 
 **Upgrading an existing install?** Set one of the two *before* pulling the new
-image, or the container will not come back up.
+image, or the container will not come back up. An update approved in the
+console does not stay down: the new version never becomes healthy and the
+updater [rolls back](#a-deployment-was-refused-failed-or-rolled-back) to the
+previous one. From 1.25.2 this also catches an install whose tenant is stored
+in the application, even with `OMNISSA_BOOTSTRAP_URL` removed.
 
 ## Container will not start: "Refusing to create the bootstrap admin account"
 
@@ -70,14 +79,22 @@ with status 78 before Java starts and changes nothing.
 - **ZimaCube or a host with the bundled updater.** The updater that ran was the
   old one: it rolled back, and the previous version is running. Update the
   host's checkout, then approve the version again. On a ZimaCube, run
-  `sudo git fetch --tags --force origin` and then
-  `sudo git reset --hard origin/main` in
-  `/media/ZIMARAID/omnissa-approvals/src`. Elsewhere, run the same two
-  commands without `sudo` in your checkout, with `git stash` before and
+  `sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>`
+  with the version the Dashboard shows as running. It refreshes `src` and the
+  updater without changing the version. A bare `git reset` in `src` can drop
+  the version a Dashboard upgrade wrote, and `deploy.sh` writes it back into
+  the compose file and its `.env`. Elsewhere, run
+  `git fetch --tags --force origin` and `git reset --hard origin/main` in
+  your checkout, as the user who owns it, with `git stash` before and
   `git stash pop` after if `git status` lists modified files, then re-run
-  `sudo sh deploy/updater/install.sh`. A plain `git pull` fails on a checkout
-  made before 11 December 2026, when the repository's history was rewritten.
-  The new `update.sh` hands the directories over before the start.
+  `sudo sh deploy/updater/install.sh`. If `git stash pop` reports a conflict
+  in a compose file, keep your own `image:`, `container_name:` and `ports:`
+  lines, take the new `env_file:` block, then run `git reset` and
+  `git stash drop`. That `git reset` keeps your edits and only clears the
+  conflict. A plain
+  `git pull` fails on a checkout made before 11 December 2026, when the
+  repository's history was rewritten. The new `update.sh` hands the
+  directories over before the start.
 - **Any other Compose install.** Run the `chown` line from the message once;
   it is also under [The container user](deployment.md#the-container-user).
 - **Standalone TLS.** If the message does not appear but Java cannot read the
