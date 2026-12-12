@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Documentation
+
+- **A ZimaCube refreshes `src` with `deploy.sh <version>`**, using the version
+  the Dashboard shows as running, not with a bare `git reset`. On a ZimaCube
+  that CasaOS has not adopted, a reset can drop the version a Dashboard
+  upgrade wrote, and the next recreate then starts an older one. `deploy.sh`
+  writes the version back into the compose file and its `.env`. A ZimaCube
+  that already ran the bare reset should run it now. The changelog, release
+  notes, troubleshooting guide and community update say so.
+- **The 1.25.2 upgrade note covers older Compose files.** Copies of the root
+  Compose files from before 1.25.2 do not pass the callout credentials from
+  `.env`. The note says how to add them, and that without the updater a
+  refused start restarts in a loop.
+- **The restore and backup docs describe the 1.25.2 scripts**, including that
+  they are host scripts that arrive with `src`, not with a Dashboard
+  approval.
+- **The December community update now covers 1.25.2.**
+
 ## [1.25.2] - 2026-12-12
 
 A security and fix release. One change needs action before upgrading: an
@@ -32,12 +52,36 @@ stays at 4.2.0; 4.2.1 follows in 1.25.3. The suite is 530 tests (7 new).
   `reset --hard` discards changes to tracked files. If `git status` lists
   modified files, such as a compose file prepared for the updater, run
   `git stash` first and, unless it reported no local changes, `git stash pop`
-  afterwards. If you committed changes of your own, run
-  `git branch before-rewrite` first so they stay reachable. Run the commands
-  as the user who owns the checkout. On a ZimaCube that is root, so run them
-  with `sudo` in `/media/ZIMARAID/omnissa-approvals/src`. `deploy.sh` also
-  moves `src` across whenever it is run by hand; approving an update in the
-  console does not touch `src`.
+  afterwards. If `git stash pop` reports a conflict in a compose file, keep
+  your own `image:`, `container_name:` and `ports:` lines, take the new
+  `env_file:` block, then run `git reset` and `git stash drop`. That
+  `git reset` keeps your edits and only clears the conflict. If you committed
+  changes of your own, run `git branch before-rewrite` first so they stay
+  reachable.
+  Run the commands as the user who owns the checkout.
+
+  On a ZimaCube on 1.22.0 or later, do not run them by hand. Run `deploy.sh`
+  instead, with the version the Dashboard shows as running:
+
+  ```bash
+  sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>
+  ```
+
+  It fetches and resets `src` itself, then pins that version in the compose
+  file and in the `.env` beside it. A bare reset can drop the version a
+  Dashboard upgrade wrote, and `deploy.sh` writes it back in both places. On
+  a ZimaCube that CasaOS has not adopted, the container runs from the compose
+  file in `src`, and approving an update in the console rewrites that file's
+  `image:` line but not `.env`. A reset puts back a line that takes the
+  version from `.env`, which can be older, so the next recreate would start
+  that older version. If you already ran the bare reset on a ZimaCube, run
+  `deploy.sh` this way now, before anything recreates the container.
+
+  A ZimaCube older than 1.22.0 has no updater, and its `deploy.sh` ignores a
+  version. There, run the two commands with `sudo` in
+  `/media/ZIMARAID/omnissa-approvals/src`, then run `deploy.sh` with the
+  version to move to. The refreshed `deploy.sh` hands the data directories to
+  the user the image runs as.
 - **The image build retries apt downloads.** Both `apt-get` calls in the
   Dockerfile's runtime stage now pass `-o Acquire::Retries=5`. On 1 December
   the Ubuntu mirrors timed out from GitHub's runners and both architecture
@@ -68,9 +112,21 @@ stays at 4.2.0; 4.2.1 follows in 1.25.3. The suite is 530 tests (7 new).
   stored tenant and no credentials is refused, as it already was with the
   variable set.
   **Upgrading:** an install in that state will not start on this release, and
-  the updater rolls back. Set the pair in the env file and under
+  the updater rolls back. Without the updater, a container with
+  `restart: unless-stopped`, as in every shipped Compose file, restarts in a
+  loop until it is fixed. Set the pair in the env file and under
   **Settings > Approvals** in the Access console first, or set
-  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab.
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab. Check the Compose
+  file too. Copies of the repository's root Compose files from before 1.25.2
+  pass a fixed list of variables that leaves out `OMNISSA_API_USERNAME` and
+  `OMNISSA_API_PASSWORD`, so values set in `.env` never reach the app. Before
+  upgrading, add the two under the service's `environment:`, or add the
+  `env_file` block the 1.25.2 files use:
+
+  ```yaml
+      env_file:
+        - .env
+  ```
 
 ### Fixed
 
@@ -83,7 +139,10 @@ stays at 4.2.0; 4.2.1 follows in 1.25.3. The suite is 530 tests (7 new).
   env file. `backup.sh --quiesce` had the same flaw and labelled a live copy as
   quiesced; it now stops the container itself and refuses if that fails.
   With no container at all, `restore.sh` restores the files and says to run
-  `deploy.sh`, instead of waiting two minutes on a health check.
+  `deploy.sh`, instead of waiting two minutes on a health check. Both are
+  scripts on the host, so approving the update on the Dashboard does not
+  bring them. On a ZimaCube on 1.22.0 or later, run `deploy.sh` with the version the Dashboard
+  shows as running, as under Changed above, to get them.
 - **Teams receives the "decision could not be delivered" message.** The
   `request.expired` notification was the one lifecycle message still sent as
   bare text, which a Power Automate workflow drops without error. It is now an
@@ -297,13 +356,22 @@ it. What to do depends on how the tool is run:
 
 - **ZimaCube, or any host with the bundled updater:** update the host's
   checkout first, then approve 1.24.0 in the console as usual. On a ZimaCube,
-  run `sudo git fetch --tags --force origin` and then
-  `sudo git reset --hard origin/main` in the `src` directory. On another
-  host, run the same two commands without `sudo`, as the user who owns the
-  checkout, with `git stash` before and `git stash pop` after if `git status`
-  lists modified files, then re-run `sudo sh deploy/updater/install.sh`.
-  The new `update.sh` hands the directories to the image's user before it
-  starts the container, and hands them back if it has to roll back. Approving
+  run `sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>`
+  with the version the Dashboard shows as running. That refreshes `src` and
+  the updater without changing the version. A bare `git reset` in `src` can
+  drop the version a Dashboard upgrade wrote, and `deploy.sh` writes it back
+  into the compose file and its `.env`. If you already ran the bare reset,
+  run `deploy.sh` this way now. A ZimaCube older than 1.22.0 has no updater:
+  follow the steps in the 1.25.2 entry. On another host, run
+  `git fetch --tags --force origin` and `git reset --hard origin/main` as the
+  user who owns the checkout, with `git stash` before and `git stash pop`
+  after if `git status` lists modified files, then re-run
+  `sudo sh deploy/updater/install.sh`. If `git stash pop` reports a conflict
+  in a compose file, keep your own `image:`, `container_name:` and `ports:`
+  lines, take the new `env_file:` block, then run `git reset` and
+  `git stash drop`. That `git reset` keeps your edits and only clears the
+  conflict. The new `update.sh` hands the directories to the image's user before it starts the
+  container, and hands them back if it has to roll back. Approving
   1.24.0 with the OLD `update.sh` is safe but does not upgrade: the container
   refuses to start, and the updater rolls back to the version that was running.
 - **Any other Compose install:** run the one-line `chown` printed by the

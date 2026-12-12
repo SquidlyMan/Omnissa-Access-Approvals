@@ -17,8 +17,13 @@
 # (1.22.0), never the moving minor line (1.22): a moving pin lets any pull —
 # a CasaOS tile click, a settings save — upgrade with nobody approving it.
 # With no pin at all the image line below falls back to `latest`, which is the
-# newest release: fine for a first install, and deploy.sh <version> and the
-# updater write the full version into .env from then on.
+# newest release: fine for a first install. Only deploy.sh <version> writes the
+# full version into .env, and it also pins the image line of the compose file
+# that owns the container. The updater (a Dashboard approval) rewrites only
+# that image line, never .env. While this file owns the container, a
+# `git reset` in src puts the line below back, and the version then comes from
+# .env, which can be older. Refresh src with `deploy.sh <version>`, using the
+# version now running, not with a bare reset.
 
 name: omnissa-approvals
 

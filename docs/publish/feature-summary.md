@@ -206,7 +206,10 @@ is given in brackets.
   reachable from the Omnissa Access cloud, and it was open by default: anyone who
   found the URL could place a request in the queue that looks exactly like a real
   one, and approving it grants a real entitlement. Basic credentials are now
-  required once a tenant is configured [1.19.5]
+  required once a tenant is configured [1.19.5]. A tenant stored in the
+  application counts too, not only one named in `OMNISSA_BOOTSTRAP_URL`, and
+  saving one without credentials is refused unless
+  `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` [1.25.2]
 - **Access only authenticates if you challenge its probe.** It decides whether an
   endpoint needs credentials by probing with `OPTIONS`, and re-decides only when
   its approvals settings are saved. That probe used to be exempt, which told

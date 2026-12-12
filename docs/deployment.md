@@ -414,6 +414,12 @@ backup that fails verification is deleted rather than left to look valid.
 > recoverable later via *Pull from Access*). Use `--quiesce` when you want a
 > guaranteed-clean copy and can accept ~30 s of downtime.
 
+`--quiesce` stops the container by name (`docker stop -t 60`), whoever owns
+it, and starts it again after the copy, also when the copy fails. If the
+container is still running after the stop, no backup is taken. Before 1.25.2
+it pointed Compose at the repository's file, which stops nothing once CasaOS
+owns the app, so it took a live copy and labelled it quiesced.
+
 ### Schedule it
 
 Two systemd units run it nightly at 03:15 (quiet hours, so a live copy is least
@@ -434,7 +440,30 @@ journalctl -u omnissa-approvals-backup.service -n 20     # check the result
 [`deploy/zimacube/restore.sh`](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/deploy/zimacube/restore.sh) prints the
 archive's manifest, requires you to type `RESTORE`, **copies the current state
 aside first** (so a bad restore is itself recoverable), stops the app, swaps the
-files in, restarts, and waits for the health check.
+files in, restarts, and waits up to two minutes for the health check.
+
+- **Stop.** It stops the container by name (`docker stop -t 60`), whoever owns
+  it. If the container is still running after that, it exits with an error
+  and restores nothing.
+- **Start.** A container reads its env file only when it is created. So when
+  the env file was restored, the script recreates the container from the
+  compose file that owns it, found from the container's labels. The version
+  comes from that file's `image:` line. On a ZimaCube that CasaOS has
+  adopted, that line holds the running version. On one it has not adopted,
+  the owning file is the one in `src`, and a `git reset` there puts its line
+  back to `${OMNISSA_IMAGE_TAG:-latest}`, read from the `.env` beside it,
+  which a Dashboard upgrade does not write. So before restoring there, run
+  `sudo sh deploy.sh <version>` with the version the Dashboard shows as
+  running, so the compose file and `.env` name the same version. With
+  `--db-only`, it starts the same container again. If no compose file owns
+  the container, it starts it as it is and warns that the restored env file
+  applies only once the container is recreated.
+- **No container.** On a rebuilt host, or after the container was removed, it
+  restores the files, starts nothing, and tells you to run `deploy.sh`.
+
+Before 1.25.2 the script pointed Compose at the repository's file. Once
+CasaOS owns the app that file governs nothing, so the stop stopped nothing and
+the database was replaced under the running app.
 
 ```bash
 sudo sh restore.sh /media/ZIMARAID/Backups/OmnissaApprovals/omnissa-approvals-YYYYmmdd-HHMMSS.tar.gz

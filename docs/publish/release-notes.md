@@ -131,12 +131,24 @@ Spring Boot 4.2.1 follows in 1.25.3. The suite is 530 tests.
 > the variable since removed, or restored from a backup), you have not set
 > `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, and
 > `OMNISSA_API_ALLOW_UNAUTHENTICATED` is not `true`, 1.25.2 will not start.
-> The host updater then rolls back; without it, the container stops at
-> startup. Set the pair in the env file and under
+> The host updater then rolls back. Without it, a container with
+> `restart: unless-stopped`, as in every shipped Compose file, restarts in a
+> loop until it is fixed. Set the pair in the env file and under
 > **Settings > Approvals** in the Access console first, or set
 > `OMNISSA_API_ALLOW_UNAUTHENTICATED=true` for a closed lab. An install that
 > names its tenant in `OMNISSA_BOOTSTRAP_URL` already needed the pair and is
 > not affected.
+>
+> Check the Compose file too. Copies of the repository's root Compose files
+> from before 1.25.2 pass a fixed list of variables that leaves out
+> `OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`, so values set in `.env`
+> never reach the app. Before upgrading, add the two under the service's
+> `environment:`, or add the `env_file` block the 1.25.2 files use:
+>
+> ```yaml
+>     env_file:
+>       - .env
+> ```
 
 - **The callout check counts a tenant saved in the application.** It read
   only `OMNISSA_BOOTSTRAP_URL`, so an install that saved its tenant through
@@ -149,7 +161,10 @@ Spring Boot 4.2.1 follows in 1.25.3. The suite is 530 tests.
   running app. It now stops the container itself and refuses to continue if
   it is still running. `backup.sh --quiesce` had the same flaw and is fixed
   the same way. With no container at all, `restore.sh` restores the files and
-  says to run `deploy.sh`.
+  says to run `deploy.sh`. Both are scripts on the host, so approving the
+  update on the Dashboard does not bring them. On a ZimaCube, run
+  `sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>`
+  with the version the Dashboard shows as running to get them.
 - **Teams receives the "decision could not be delivered" message** as an
   Adaptive Card. It was the one lifecycle message still sent as bare text,
   which a Power Automate workflow drops without error.
@@ -172,7 +187,10 @@ Spring Boot 4.2.1 follows in 1.25.3. The suite is 530 tests.
   image build, and `github/codeql-action` 4.39.5.
 - **The repository's git history was rewritten on 11 December 2026.** A clone
   made before then cannot `git pull`; the changelog gives the two commands
-  that bring it across. Images 1.5.7 to 1.13.0 were removed from the registry.
+  that bring it across. On a ZimaCube, run `deploy.sh` with the version the
+  Dashboard shows as running instead: a bare reset can drop the version a
+  Dashboard upgrade wrote, and `deploy.sh` writes it back into the compose
+  file and its `.env`. Images 1.5.7 to 1.13.0 were removed from the registry.
 
 ---
 
@@ -281,11 +299,19 @@ earlier release belongs to root.
 
 - **ZimaCube, or any host with the bundled updater:** update the host's
   checkout first, then approve 1.24.0 in the console. On a ZimaCube, run
-  `sudo git fetch --tags --force origin` and then
-  `sudo git reset --hard origin/main` in the `src` directory. On another
-  host, run the same two commands without `sudo`, as the user who owns the
-  checkout, with `git stash` before and `git stash pop` after if `git status`
-  lists modified files, then re-run `sudo sh deploy/updater/install.sh`. The new
+  `sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>`
+  with the version the Dashboard shows as running. That refreshes `src` and
+  the updater without changing the version. A bare `git reset` in `src` can
+  drop the version a Dashboard upgrade wrote, and `deploy.sh` writes it back
+  into the compose file and its `.env`. On another host, run
+  `git fetch --tags --force origin` and `git reset --hard origin/main` as the
+  user who owns the checkout, with `git stash` before and `git stash pop`
+  after if `git status` lists modified files, then re-run
+  `sudo sh deploy/updater/install.sh`. If `git stash pop` reports a conflict
+  in a compose file, keep your own `image:`, `container_name:` and `ports:`
+  lines, take the new `env_file:` block, then run `git reset` and
+  `git stash drop`. That `git reset` keeps your edits and only clears the
+  conflict. The new
   updater hands the directories to the image's user before starting it, and
   back again on a rollback. Approving with the old updater is safe but does
   not upgrade: the container refuses to start and the updater rolls back.

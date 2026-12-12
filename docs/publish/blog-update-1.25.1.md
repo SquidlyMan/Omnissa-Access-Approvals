@@ -1,10 +1,10 @@
 ---
-title: "Access Approval Tool for Omnissa: December 2026 Update, 1.25.1"
+title: "Access Approval Tool for Omnissa: December 2026 Update, 1.25.2"
 author: "Dean Flaming"
 date: "December 2026 • Omnissa Access, Workspace ONE, Lab Projects"
 # Second follow-up in the Omnissa Community topic of 2026-09-29:
 # https://community.omnissa.com/forums/topic/73044-approvals-for-omnissa-access-without-the-guesswork/
-# Covers 1.23.5 to 1.25.1, everything since the October update (blog-update.md),
+# Covers 1.23.5 to 1.25.2, everything since the October update (blog-update.md),
 # and carries the two corrections drafted in blog-update-correction.md.
 title-page: false
 section-breaks: false
@@ -21,7 +21,7 @@ section-breaks: false
 > **All use is entirely at your own risk.** "Omnissa" and "Workspace ONE" are
 > trademarks of Omnissa, LLC, used here only to describe interoperability.
 
-**1.25.1**, released on 1 December, is the current release. Eight releases
+**1.25.2**, released on 12 December, is the current release. Nine releases
 have shipped since the October update, starting with 1.23.5 on 3 November.
 Everything on the October list of what 1.23.5 would bring was delivered. The
 stop window came in a better form than promised. Several things that were not
@@ -32,13 +32,15 @@ The short version:
 - **1.23.5** came out of a code review of the whole repository. It fixed real
   security problems, two of which had gone unnoticed for months.
 - **1.23.6** fixed what the 1.23.5 deployment itself showed.
-- **1.24.0** hardens the tool against automated attack tooling, and is the one
-  release in this batch that needs a step when you upgrade.
+- **1.24.0** hardens the tool against automated attack tooling, and needs a
+  step when you upgrade.
 - **1.24.1** was routine maintenance.
 - **1.24.2 and 1.24.3** dealt with "Java4Shell" and moved the image to the
   patched Java runtime.
 - **1.25.0 and 1.25.1** move the platform to Spring Boot 4.2 with no change in
   behaviour.
+- **1.25.2** closes a gap in the callout check and fixes backup, restore and
+  Teams. One kind of install needs a check before upgrading.
 
 First, though, two things I got wrong in October.
 
@@ -68,7 +70,7 @@ margin.
 Before this release I had the whole repository reviewed, line by line. These
 are the findings that matter most if you run the tool:
 
-- **The local sign-in throttle had never worked.** It shipped in 1.19.2 to slow
+- **The local sign-in throttle had never worked.** It shipped in 1.19.0 to slow
   down guessing against the break-glass password form. Two later calls in the
   sign-in configuration quietly replaced its handlers, so no sign-in attempt
   ever reached it. It works now, and a test proves it through the real security
@@ -134,25 +136,40 @@ tool is. 1.24.0 is my response:
   under the workflow that publishes the image.
 - **Secret scanning and push protection are on** for the repository.
 
-**If you are upgrading from any release before 1.24.0, read this.** Data directories created by
-earlier releases belong to root, and the new user cannot write to them:
+**If you are upgrading from any release before 1.24.0, read this.** Data
+directories created by earlier releases belong to root, and the new user
+cannot write to them:
 
 - **ZimaCube, or any host with the bundled updater:** update the host's copy
   of the repository first, then approve the update on the Dashboard as usual.
-  The updater hands the directories over, and back again if it rolls back. To
-  update the copy on a ZimaCube, run this in its `src` directory:
+  The new updater hands the directories to uid 10001, and back again if it
+  rolls back. On a ZimaCube, run `deploy.sh` with the version you run now,
+  as the Dashboard shows it:
 
   ```bash
-  sudo git fetch --tags --force origin
-  sudo git reset --hard origin/main
+  sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>
   ```
 
-  On another host, run the same two commands without `sudo`, as the user who
-  owns the checkout, then re-run `sudo sh deploy/updater/install.sh` so the
-  host gets the new updater. If `git status` lists modified files there, run
-  `git stash` first and `git stash pop` afterwards. A plain `git pull` no
-  longer works on a copy made before 11 December 2026, because the
-  repository's history was rewritten that day.
+  That refreshes the scripts without changing the version. Do not use a bare
+  `git reset` there: it can drop the version a Dashboard upgrade wrote, and
+  `deploy.sh` writes it back into the compose file and its `.env`.
+
+  On another host, if `git status` lists modified files, run `git stash`
+  first. Then run these two commands as the user who owns the checkout, and
+  `git stash pop` if you stashed:
+
+  ```bash
+  git fetch --tags --force origin
+  git reset --hard origin/main
+  ```
+
+  If `git stash pop` reports a conflict in a compose file, keep your own
+  `image:`, `container_name:` and `ports:` lines, take the new `env_file:`
+  block, then run `git reset` and `git stash drop`. That `git reset` keeps
+  your edits and only clears the conflict. Then re-run
+  `sudo sh deploy/updater/install.sh` so the host gets the new updater. A
+  plain `git pull` no longer works on a copy made before 11 December 2026,
+  because the repository's history was rewritten that day.
 - **Any other Compose install:** run the one-line `chown` the container prints,
   once. It is also in the deployment guide.
 - **To stay on root:** add `user: "0:0"` to the service.
@@ -192,28 +209,140 @@ tool behaves exactly as before. Getting there meant catching three Spring Boot
 
 1.25.1 is a maintenance release: swagger-ui 5.36.0 and a newer Maven wrapper.
 
-Across all eight releases the test suite grew from 472 to 523, and each release
+## 1.25.2: the callout check, and fixes
+
+Since 1.19.5 the tool refuses to start once a tenant is named and the callout
+endpoint, the one path that faces the internet, has no username and password.
+That check looked only at `OMNISSA_BOOTSTRAP_URL`. A tenant saved in the
+application was missed, so such an install started with
+`POST /api/approvals/new` open to anyone and no warning. 1.25.2 counts a
+stored tenant too. Saving a tenant is refused until the credentials are set,
+and a start with a stored tenant and no credentials is refused.
+
+**Check this before you upgrade.** 1.25.2 will not start if all three are
+true:
+
+- your tenant is stored in the application rather than named in
+  `OMNISSA_BOOTSTRAP_URL`: saved through `POST /api/config/server`, seeded by
+  the variable on an earlier start and the variable since removed, or
+  restored from a backup;
+- `OMNISSA_API_USERNAME` is not set, which is the variable the check reads;
+- `OMNISSA_API_ALLOW_UNAUTHENTICATED` is not `true`.
+
+The host updater then rolls back. Without it, a container with
+`restart: unless-stopped`, as in every shipped Compose file, restarts in a
+loop until it is fixed. Set the pair in the env file first, and the same
+values under **Settings > Approvals** in the Access console. For a closed lab,
+`OMNISSA_API_ALLOW_UNAUTHENTICATED=true` also works. An install that names its
+tenant in `OMNISSA_BOOTSTRAP_URL` already needed the pair and is not affected.
+
+Check your Compose file too. Copies of the repository's root Compose files
+from before 1.25.2 pass the app a fixed list of variables that leaves out
+`OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`. That includes a copy you
+edited to name the image for the host updater. With such a file, values set
+in `.env` never reach the app. If you keep a clone of the repository, bring
+it across first, as described below: the 1.25.2 files already have the
+block, so check that the service ends up with only one `env_file:`, since
+Compose refuses a file with two. Otherwise, before you upgrade, add the two
+under the service's `environment:`, or add the block the 1.25.2 files use:
+
+```yaml
+    env_file:
+      - .env
+```
+
+The rest are fixes:
+
+- **`restore.sh` and `backup.sh --quiesce` stop the real container.** Once
+  CasaOS owns the app, the repository's Compose file governs nothing, so their
+  old stop did nothing. `restore.sh` swapped the database under the running
+  app, and `--quiesce` labelled a live copy as quiesced. Both now stop the
+  container itself and refuse to go on if it is still running. Both are
+  scripts on the host, so approving the update on the Dashboard does not
+  bring them. On a ZimaCube, run `deploy.sh` with the version the Dashboard
+  shows as running, as shown below, to get them.
+- **Teams gets the "decision could not be delivered" message** as an Adaptive
+  Card. It was the one lifecycle message still sent as bare text, which a
+  Power Automate workflow drops without error.
+- **The bundled Compose files pass all of `.env` to the app.** They passed a
+  fixed list that left out the callout credentials, the role map and every
+  optional setting.
+- **The product name is consistent.** The decision e-mails, the image labels
+  and the ZimaCube scripts say "Access Approval Tool for Omnissa", and the
+  Intelligent Hub button reads "Open in Access Approval Tool".
+- **About 180 documentation corrections**, from checking every document
+  against the code.
+- **Build updates:** React Router 7.18.7, Vite 8.4.1, Maven 3.10.3, and an
+  image build that retries package downloads.
+
+**If you keep a clone of the repository, read this whatever version you
+run.** Its history was rewritten on 11 December to remove personal details
+from old commits, so a clone made before then cannot `git pull`. If a
+`git pull` already started a merge or a rebase, run `git merge --abort` or
+`git rebase --abort` first. If you committed changes of your own, run
+`git branch before-rewrite` so they stay reachable. If `git status` lists
+modified files, run `git stash`. Then bring the clone across, and run
+`git stash pop` afterwards if you stashed:
+
+```bash
+git fetch --tags --force origin
+git reset --hard origin/main
+```
+
+If `git stash pop` reports a conflict in a compose file, keep your own
+`image:`, `container_name:` and `ports:` lines, take the new `env_file:`
+block, then run `git reset` and `git stash drop`. That `git reset` keeps your
+edits and only clears the conflict.
+
+On a ZimaCube, do not run these by hand. Run `deploy.sh` with the version the
+Dashboard shows as running instead:
+
+```bash
+sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>
+```
+
+It brings `src` across itself, then pins that version again. A bare reset can
+drop the version a Dashboard upgrade wrote, and `deploy.sh` writes it back
+into the compose file and its `.env`. The changelog has the details. Images
+1.5.7 to 1.13.0, all from July, were also removed from the registry.
+
+Across all nine releases the test suite grew from 472 to 530, and each release
 is built for amd64 and arm64.
 
 ## Updating
 
-From the Dashboard, an administrator clicks **Approve…** on the update banner.
-The host-side updater pins the exact version, pulls it and recreates the
-container. It then checks the image digest and the reported version, and rolls
-back if either check fails. Coming from a release before 1.24.0, do the 1.24.0
-step above first.
+Do the 1.25.2 check above first. Coming from a release before 1.24.0, do the
+1.24.0 step above as well.
 
-With plain `docker run`, pull 1.25.1, remove the old container and give the
-data directory to uid 10001. The path below is the one from the deployment
-guide.
+**With the host updater**, on a ZimaCube set up with `deploy.sh` or a host
+where `deploy/updater/install.sh` was run, an administrator clicks
+**Approve…** on the Dashboard's update banner. The host-side updater pins the
+exact version, pulls it and recreates the container. It then checks the image
+digest and the reported version, and rolls back if either check fails.
+
+**Without it, approving does nothing.** The banner offers it on every
+install, but the request waits for an updater that is not there, and after ten
+minutes the banner says nothing has picked it up. Pull the new image and
+recreate the container yourself. With a Compose file that names the image, set
+its tag to `1.25.2`, then run `docker compose pull` and `docker compose up -d`.
+The repository's own Compose files build the image from the checkout instead,
+so update the checkout and run `docker compose up -d --build` with the same
+`-f` file you started with, for example
+`docker compose -f docker-compose-proxy.yml up -d --build`. Leave out `-f`
+only for the Caddy setup in `docker-compose.yml`.
+
+With plain `docker run`, pull 1.25.2, stop and remove the old container and
+give the data directory to uid 10001. The path below is the one from the
+deployment guide.
 
 ```bash
-docker pull ghcr.io/squidlyman/omnissa-access-approvals:1.25.1
-docker rm -f omnissa-approvals
+docker pull ghcr.io/squidlyman/omnissa-access-approvals:1.25.2
+docker stop omnissa-approvals
+docker rm omnissa-approvals
 sudo chown -R 10001:10001 /srv/omnissa-approvals/data
 ```
 
-Then start it again with your usual `docker run` command. Use the `1.25.1`
+Then start it again with your usual `docker run` command. Use the `1.25.2`
 tag, or pull `latest` first, since it is the same image. Add
 `--stop-timeout 15` if your command does not have it yet.
 
@@ -232,22 +361,21 @@ docker pull jc21/nginx-proxy-manager:2.17.1
 
 This is about the proxy, not the tool. An audit on 10 December found no
 vulnerability in the 1.25.1 image that is reachable in a deployment like mine.
+That audit covered 1.25.1 only; 1.25.2 was built after it.
 
 ## What's Coming
 
 - **Configuring a ZimaCube deployment from the CasaOS app settings**, instead
   of an environment file over SSH. This is still the next real capability.
-- **Spring Boot 4.2.1**, due from the Spring team on 17 December. It manages
-  Tomcat 11.0.30, so the tool can drop its own Tomcat pin.
-- **A 1.25.2 maintenance release** after it. It also carries what is already
-  merged: the image build retries package downloads, and the front end takes
-  patch updates to React Router and Vite. Neither changes what the tool does.
+- **Spring Boot 4.2.1 in 1.25.3**, with Spring Security 7.2.1 and Tomcat
+  11.0.30. The Spring team expects to publish it on 17 December. It manages
+  Tomcat 11.0.30 itself, so the tool can drop its own Tomcat pin.
 
 No dates for my own releases, as usual.
 
 ## Resources
 
-- **Changelog (1.23.5 to 1.25.1):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/CHANGELOG.md>
+- **Changelog (1.23.5 to 1.25.2):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/CHANGELOG.md>
 - **Release notes:** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/docs/publish/release-notes.md>
 - **Repository (MIT):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals>
 - **Documentation site:** <https://squidlyman.github.io/Omnissa-Access-Approvals/>

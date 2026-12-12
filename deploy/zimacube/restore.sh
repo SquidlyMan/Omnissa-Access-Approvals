@@ -100,8 +100,10 @@ fi
 echo "Starting $CONTAINER…"
 if [ "$ENV_RESTORED" = "1" ] && [ -n "$COMPOSE" ]; then
   # A container reads its env file only when it is created, so a restored one
-  # needs a recreate, from the compose file that owns the container. That file
-  # carries the running image pin, so the version does not change.
+  # needs a recreate, from the compose file that owns the container. On a
+  # CasaOS-adopted install that file carries the running image pin. On one
+  # CasaOS has not adopted it is the file in src, whose pin a git reset undoes,
+  # so the docs say to run deploy.sh <version> before restoring there.
   docker compose -p "$PROJECT" -f "$COMPOSE" up -d >/dev/null 2>&1 || docker start "$CONTAINER" >/dev/null 2>&1 || true
 else
   docker start "$CONTAINER" >/dev/null 2>&1 || true
