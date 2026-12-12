@@ -42,11 +42,14 @@ and need action beyond pulling a new image.
 
 A **version** is a unit of change. A **tag** is a published container image.
 Several versions often ship inside one image, so the tag list is shorter than
-the version list — there is no `1.7.1` image, for example, because that work
-reached users inside `v1.9.1`.
+the version list.
 
-The right-hand column below gives the image each version first shipped in. Pull
-that tag to get everything at or below it. The mapping is stated explicitly
+The right-hand column below gives the release each version first shipped in.
+The image tag is that release without the leading `v`; pull it to get
+everything at or below it. Images 1.5.7 to 1.13.0 were removed from the
+registry on 11 December 2026, so the rows that point at `v1.9.1` and `v1.9.5`
+name images that can no longer be pulled; `1.14.0` and every later image
+contain that work. The mapping is stated explicitly
 because it cannot be reconstructed from the repository history: the changelog
 was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 `v1.9.5` was already published.
@@ -219,8 +222,12 @@ The container no longer runs as root, and a data directory created by an
 earlier release belongs to root.
 
 - **ZimaCube, or any host with the bundled updater:** update the host's
-  checkout first (`git pull` in the `src` directory, or re-run
-  `deploy/updater/install.sh`), then approve 1.24.0 in the console. The new
+  checkout first, then approve 1.24.0 in the console. On a ZimaCube, run
+  `sudo git fetch --tags --force origin` and then
+  `sudo git reset --hard origin/main` in the `src` directory. On another
+  host, run the same two commands without `sudo`, as the user who owns the
+  checkout, with `git stash` before and `git stash pop` after if `git status`
+  lists modified files, then re-run `sudo sh deploy/updater/install.sh`. The new
   updater hands the directories to the image's user before starting it, and
   back again on a rollback. Approving with the old updater is safe but does
   not upgrade: the container refuses to start and the updater rolls back.
@@ -287,7 +294,8 @@ the container is actually published on, with the route as the fallback.
 the troubleshooting guide now names the symptom.
 
 The scripts run from the host's checkout, so a ZimaCube picks the change up
-on its next `git pull` of `src`, not on the image update.
+the next time `src` is updated, which `deploy.sh` does whenever it is run,
+not on the image update.
 
 ---
 
