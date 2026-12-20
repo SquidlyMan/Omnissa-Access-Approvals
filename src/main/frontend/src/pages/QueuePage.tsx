@@ -34,6 +34,7 @@ const AUDIT_ACTION_STYLES: Record<AuditAction, string> = {
   'access-block-failed':    'bg-orange-100 text-orange-800',
   'chain-matched':          'bg-indigo-100 text-indigo-800',
   'stage-approved':         'bg-green-100 text-green-800',
+  'stage-rejected':         'bg-red-100 text-red-800',
   'request-claimed':        'bg-blue-100 text-blue-800',
   'request-released':       'bg-gray-100 text-gray-600',
   'request-escalated':      'bg-amber-100 text-amber-800',
@@ -361,6 +362,14 @@ export default function QueuePage() {
                         {ownerLabel(req.assignedOwner)}
                       </span>
                     )}
+                    {req.state === 'pending' && req.chainId != null && (
+                      <span
+                        title="On an approval chain. The final approver makes the official decision."
+                        className="inline-block rounded-full bg-indigo-100 text-indigo-800 px-2.5 py-0.5 text-xs font-medium"
+                      >
+                        Chain · stage {req.currentStage ?? 1}
+                      </span>
+                    )}
                     {req.state === 'pending' && (req.escalationStage ?? 0) >= 1 && (
                       <span
                         title="Escalated — the chat channel and approvers have been notified"
@@ -415,6 +424,7 @@ export default function QueuePage() {
         <ApprovalDialog
           requestId={dialogReq.requestId}
           resourceName={dialogReq.resourceName}
+          chained={dialogReq.chainId != null}
           onClose={() => setDialogReq(null)}
           onComplete={() => { setDialogReq(null); load() }}
         />

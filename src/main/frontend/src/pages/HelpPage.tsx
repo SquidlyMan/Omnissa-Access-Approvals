@@ -875,10 +875,39 @@ export default function HelpPage() {
           <p>
             Chains are managed on the <span className="font-medium text-gray-800">Chains</span>{' '}
             page (admins only). A chain requires <span className="font-medium text-gray-800">
-            sequential</span> approval by different stages before a request reaches Omnissa Access —
-            an app matching the chain's app name pattern and/or Access group needs every stage's
-            approval, in order, rather than any one approver deciding it outright.
+            sequential</span> review by different stages before a request reaches Omnissa Access.
+            A request matching the chain's app name pattern and/or group goes through every stage in
+            order, rather than any one approver deciding it outright.
           </p>
+          <p className="font-medium text-gray-800">Who decides</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              <span className="font-medium text-gray-800">Each approver overrules the one before.</span>{' '}
+              The review dialog shows what every earlier approver chose: approve or reject, the access
+              duration, whether the user may ask again, and their message. It starts from those
+              settings, and the approver can change any of them.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">The final approver makes the official
+              decision.</span> Only the last stage's choice and settings are sent to Omnissa Access.
+              Nothing is granted, rejected or blocked before that.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Rejecting at an earlier stage does not end
+              the request.</span> It goes to the next approver, who can agree or overrule it.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Every approver must write a message</span>{' '}
+              of up to 255 characters. It goes to the requester as each stage is decided, by e-mail
+              and as a Hub Notification, with the stage, the choice and a note that it is not final.
+              The approver is not named. If neither can be delivered, the approver is told, and the
+              message stays in the request's history.
+            </li>
+          </ul>
+          <p>
+            A request that matches no chain is decided by one approver, and the message is optional.
+          </p>
+          <p className="font-medium text-gray-800">Stages</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>
               A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
@@ -897,10 +926,11 @@ export default function HelpPage() {
               only be met by someone who also holds Approver, or by an Admin.
             </li>
             <li>
-              Approving a non-final stage never contacts Omnissa Access — the request stays pending
-              and moves to the next stage. Rejecting at{' '}
-              <span className="font-medium text-gray-800">any</span> stage rejects the whole request
-              immediately, the same as an ordinary decline.
+              The request stays pending until the last stage is decided. The request page shows
+              every stage, and the queue marks it{' '}
+              <span className="font-medium text-gray-800">Chain · stage N</span>. A claim or an
+              assignment covers the current stage only, shows on that stage, and ends when the stage
+              is decided.
             </li>
             <li>
               Admins may always decide any stage of any chain (the same break-glass precedent as
@@ -916,7 +946,7 @@ export default function HelpPage() {
           <p>
             Whoever is eligible for the current stage is pushed a Hub Notification when a request
             first enters a chain and after every stage advance, if Hub Notifications is available on
-            your tenant. For a role-based stage, recipients are everyone in the Access group(s)
+            your tenant. From stage 2 it says what the stage before decided. For a role-based stage, recipients are everyone in the Access group(s)
             mapped to that role in <EnvVar name="OMNISSA_ROLE_MAP" /> — no separate configuration
             needed. These notifications are informational only; deciding a request always happens by
             signing in to this tool, never from an action button on the notification itself.
@@ -925,7 +955,7 @@ export default function HelpPage() {
           <p>
             A stage with nobody acting on it is covered only by the ordinary whole-request expiry
             auto-rule, the same as an unstaged pending request — there is no separate per-stage
-            timeout or escalation.
+            timeout or escalation. That rule rejects the request whichever stage it is at.
           </p>
           <p className="font-medium text-gray-800">Naming one person</p>
           <p>
@@ -941,9 +971,10 @@ export default function HelpPage() {
             Every chain decision appears in the{' '}
             <span className="font-medium text-gray-800">Audit</span> tab —{' '}
             <span className="font-medium text-gray-800">chain-matched</span> when a request is routed
-            into a chain, and <span className="font-medium text-gray-800">stage-approved</span> for
-            each stage along the way. The final stage's decision is audited exactly like any other
-            approval or rejection.
+            into a chain, and <span className="font-medium text-gray-800">stage-approved</span> or{' '}
+            <span className="font-medium text-gray-800">stage-rejected</span> for each stage before
+            the last, with its settings and message. The final stage's decision is audited like any
+            other approval or rejection, and says when it overruled the stage before.
           </p>
         </HelpSection>
 

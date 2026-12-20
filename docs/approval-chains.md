@@ -16,14 +16,58 @@ Omnissa Access, instead of any one approver deciding it outright.
 2. **A chain-matched request is exempt from Auto-Approval Rules** — a chain
    exists specifically to require sequential human judgment, so a MATCH
    auto-rule is never allowed to auto-decide it on arrival.
-3. Approving the current stage:
-   - If it is **not** the chain's final stage, nothing is sent to Omnissa
-     Access. The request stays in `pending`, `currentStage` advances by one,
-     and whoever is eligible for the new stage is notified (see below).
-   - If it **is** the final stage, the decision is delivered to Access exactly
-     like an ordinary approval — the JIT/TTL options apply the same way.
-4. **Rejecting at any stage rejects the whole request immediately** —
-   short-circuits straight to Access, the same as an ordinary decline.
+3. Deciding a stage **before the last one** sends nothing to Omnissa Access,
+   whether it approves or rejects. The choice, its settings and the message are
+   recorded, the request stays in `pending`, `currentStage` advances by one,
+   and whoever is eligible for the new stage is notified (see below).
+4. Deciding the **last** stage is the official decision. It is delivered to
+   Access exactly like an ordinary approval or rejection, with the settings the
+   final approver submitted.
+
+### Each approver overrules the one before
+
+The review dialog shows what every earlier approver chose: approve or reject,
+the access duration, whether the user may request again, and their message. It
+starts from those settings, and the approver can change any of them.
+
+| Stage | Example choice | What happens |
+|---|---|---|
+| 1 | Reject, permanent | Recorded. The user is not blocked. Stage 2 decides next |
+| 2 | Approve for 8 hours | Overrules stage 1. Nothing is granted yet |
+| 3, final | Approve for 1 hour | The official decision. Access is granted for 1 hour |
+
+- **The final approver decides.** The dialog tells them so, and the Chains page
+  marks the last stage **Final decision**.
+- **Rejecting at an earlier stage does not end the request.** Until 1.26.0 a
+  rejection at any stage did.
+- **Two people deciding the same stage.** The first one counts. The second is
+  told that nothing was submitted.
+- **The request page** lists every stage with who decided it, when, the
+  settings and the message. The queue marks the request **Chain · stage N**.
+
+### Ownership of a stage
+
+A [claim or an assignment](delegation-escalation.md) covers the current stage
+only. The review dialog and the request page show who holds the stage and for
+how long. When the stage is decided, the claim ends and the next stage starts
+unclaimed. Ownership is advisory here too: anyone who may decide the stage can
+do so, whoever holds it.
+
+### A message from every approver
+
+Every approver in a chain must write a message, up to 255 characters. It goes
+to the requester as each stage is decided:
+
+- by e-mail, when `SPRING_MAIL_HOST` is set, and
+- as a Hub Notification, when the tenant supports it.
+
+A message from an earlier stage shows the stage, such as 1 of 3, whether it was
+approved or rejected, and says that the decision is not final. It does not name
+the approver. If neither way works, the approver is told, and the request page
+shows that the message was not sent.
+
+A request that matches no chain is decided as before: one approver, and the
+message is optional.
 
 ## Managing chains
 
@@ -102,7 +146,8 @@ skipped, not treated as an error).
 ## What's not here yet
 
 - **No per-stage timeout or escalation.** A stage nobody acts on is handled
-  by the same whole-request expiry rule as an unstaged pending request. If
+  by the same whole-request expiry rule as an unstaged pending request, which
+  rejects it whatever the earlier approvers chose. If
   that rule has an escalation interval, the request is escalated once, to the
   chat channel and the Approver and Admin pool. The stage's own approvers are
   not targeted, and a later stage does not escalate again.
@@ -118,7 +163,19 @@ Every chain decision is recorded:
 
 - `chain-matched` — a request was routed into a chain, naming the chain and
   stage count.
-- `stage-approved` — a stage was approved, naming the stage number, the
-  decider, and the stage it now awaits.
-- The final stage's decision is audited exactly like any other approval or
-  rejection.
+- `stage-approved` or `stage-rejected` — a stage before the last was decided,
+  naming the stage number, the decider, the settings, the message, the stage it
+  overruled if any, and the stage it now awaits.
+- The final stage's decision is audited like any other approval or rejection,
+  and names the decider as the final approver.
+
+## Upgrading from before 1.26.0
+
+- A request already part-way through a chain keeps its place. Its earlier
+  stages show as decided before the settings were recorded; the audit trail has
+  who approved them.
+- `POST /api/approvals/response` refuses a decision on a chained request that
+  has no `message`, with `400`. Scripts that decide chained requests need one.
+  They can also send `stage`, and get `409` when the request has moved on.
+- `GET /api/approvals/requests/{requestId}/chain` returns the stages and what
+  each approver decided.

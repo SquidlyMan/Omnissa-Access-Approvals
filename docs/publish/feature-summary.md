@@ -162,10 +162,12 @@ is given in brackets.
 - **Multi-stage approval chains** — a chain requires sequential approval by
   different stages, matched by application-name pattern and/or Access group,
   instead of any one approver deciding a request outright. A stage requires
-  anyone holding a role, anyone in a specific Access group, or one named person; approving a
-  non-final stage never contacts Access, and rejecting at any stage rejects the
-  whole request immediately. Admins may always decide any stage. A
-  chain-matched request is exempt from Auto-Approval Rules [1.20.0]
+  anyone holding a role, anyone in a specific Access group, or one named person.
+  Admins may always decide any stage. A chain-matched request is exempt from
+  Auto-Approval Rules [1.20.0]. Each approver sees the earlier choices, settings
+  and messages and can overrule them, the final approver makes the official
+  decision, and every approver's message goes to the requester as it happens
+  [1.26.0]
 - **Hub Notifications**, an additional notify-only delivery channel: whoever is
   eligible for a chain's current stage is pushed a notification on entry and
   every stage advance, never with a decision action button [1.20.0]

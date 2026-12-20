@@ -4,8 +4,10 @@ import com.omnissa.access.approval.controller.SseController;
 import com.omnissa.access.approval.interfaces.ApprovalsInterface;
 import com.omnissa.access.approval.interfaces.EntitlementsInterface;
 import com.omnissa.access.approval.model.ApprovalStage;
+import com.omnissa.access.approval.model.ApprovalStep;
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.CalloutResponse;
+import com.omnissa.access.approval.model.ChainDecision;
 import com.omnissa.access.approval.model.DecisionOutcome;
 import com.omnissa.access.approval.model.RevokeOutcome;
 import com.omnissa.access.approval.repository.ApprovalsRepository;
@@ -38,17 +40,14 @@ public class DecisionService {
     @Autowired private MailNotification mailNotification;
     @Autowired private SseController sseController;
     @Autowired private ApprovalChainService approvalChainService;
+    @Autowired private ApprovalStepService approvalStepService;
+    @Autowired private RequesterNotificationService requesterNotificationService;
 
     /**
      * Deliver a decision and finalize it.
      *
-     * <p>For a chained (#53) request that is approved before its final
-     * stage, nothing is sent to Access: {@code currentStage} advances and
-     * this returns {@link DecisionOutcome#STAGE_ADVANCED} instead. A
-     * rejection at any stage, and an approval of the final stage, both fall
-     * through unchanged to the ordinary delivery path below — a reject
-     * always short-circuits the whole request, by design (see {@code
-     * ApprovalStage}'s javadoc).
+     * <p>A request on an approval chain (#53) goes through
+     * {@link #decideChained} instead.
      *
      * @param decider resolved identity of who decided (admin username, or the
      *                mapped Slack approver, …) — used for attribution + decidedBy.
@@ -56,13 +55,19 @@ public class DecisionService {
     public DecisionOutcome decide(String requestId, boolean approved, String message,
                                   Integer ttlMinutes, Boolean reRequestable, String decider) {
         CalloutRequest request = approvalsRepository.findByRequestId(requestId);
-        if (request != null && approved && request.getChainId() != null) {
-            List<ApprovalStage> stages = approvalChainService.stagesFor(request.getChainId());
-            int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
-            if (current < stages.size()) {
-                return advanceStage(request, current, stages, message, decider);
-            }
+        if (request != null && request.getChainId() != null) {
+            return decideChained(request, approved, message, ttlMinutes, reRequestable, null, decider).outcome();
         }
+        return deliver(request, requestId, approved, message, ttlMinutes, reRequestable, decider, "").outcome();
+    }
+
+    /** A decision handed to Access, and whether its e-mail went out. */
+    private record Delivery(DecisionOutcome outcome, boolean emailed) {
+    }
+
+    private Delivery deliver(CalloutRequest request, String requestId, boolean approved, String message,
+                             Integer ttlMinutes, Boolean reRequestable, String decider, String chainNote) {
+        boolean emailed = false;
         DecisionOutcome outcome = approvalsInterface.requestResponse(new CalloutResponse(requestId, approved, message));
         switch (outcome) {
             case DELIVERED -> {
@@ -73,7 +78,7 @@ public class DecisionService {
                 // Attribute the audit entry to the resolved decider — a Slack
                 // approver has no Spring session, so currentAdmin() would say "system".
                 auditService.recordFor(approved ? "approved" : "rejected", request,
-                        (approved ? "Approved by " : "Rejected by ") + decider + note + ttlNote,
+                        (approved ? "Approved by " : "Rejected by ") + decider + chainNote + note + ttlNote,
                         decider);
                 // Re-read: applyGrant/applyDecline persist the TTL and re-request
                 // policy on their own instance, so `request` — loaded before the
@@ -83,7 +88,7 @@ public class DecisionService {
                 CalloutRequest decided = approvalsRepository.findByRequestId(requestId);
                 webhookNotifier.notifyDecision(decided != null ? decided : request,
                         approved, decider, null);
-                mailNotification.sendEmailNotification(requestId, approved);
+                emailed = mailNotification.sendEmailNotification(requestId, approved);
                 sseController.publishQueueUpdate("queue-updated");
             }
             case EXPIRED -> {
@@ -94,9 +99,92 @@ public class DecisionService {
                 webhookNotifier.notifyExpired(request);
                 sseController.publishQueueUpdate("queue-updated");
             }
-            case UNREACHABLE -> { /* leave pending; caller logs/retries */ }
+            // UNREACHABLE leaves the request pending; the caller logs it and the
+            // approver retries. requestResponse never returns the stage outcomes.
+            default -> { }
         }
-        return outcome;
+        return new Delivery(outcome, emailed);
+    }
+
+    /**
+     * Decide the current stage of a request on an approval chain.
+     *
+     * <p>Before the last stage, an approval or a rejection is recorded with its
+     * settings and handed to the next stage, and nothing is sent to Access.
+     * Each approver can overrule the one before. The last stage's choice is the
+     * official decision and takes the ordinary delivery path, with the settings
+     * that approver submitted. Until 1.26.0 a rejection at any stage ended the
+     * request, and the settings chosen before the last stage were dropped.
+     *
+     * <p>The message is required at every stage, and goes to the requester as
+     * each stage is decided.
+     *
+     * @param expectedStage the stage the approver was looking at; null skips the check
+     * @throws IllegalArgumentException when the message is missing or too long
+     */
+    public ChainDecision decideChained(CalloutRequest request, boolean approved, String message,
+                                       Integer ttlMinutes, Boolean reRequestable, Integer expectedStage,
+                                       String decider) {
+        String text = message == null ? "" : message.trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException("A message to the requester is required. This request is on an "
+                    + "approval chain, and every approver's message is sent to the requester.");
+        }
+        if (text.length() > ApprovalStep.MAX_MESSAGE_LENGTH) {
+            throw new IllegalArgumentException("The message is too long. Use at most "
+                    + ApprovalStep.MAX_MESSAGE_LENGTH + " characters.");
+        }
+        int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
+        if (!"pending".equalsIgnoreCase(request.getState())
+                || (expectedStage != null && expectedStage != current)) {
+            return new ChainDecision(DecisionOutcome.STAGE_CHANGED, false);
+        }
+
+        List<ApprovalStage> stages = approvalChainService.stagesFor(request.getChainId());
+        List<ApprovalStep> earlier = approvalStepService.stepsFor(request.getRequestId());
+        ApprovalStep previous = earlier.isEmpty() ? null : earlier.get(earlier.size() - 1);
+        // A chain shortened or deleted while this request was on it: whoever
+        // decides next is the last stage there is.
+        int stageCount = Math.max(stages.size(), current);
+
+        ApprovalStep step = new ApprovalStep();
+        step.setRequestId(request.getRequestId());
+        step.setChainId(request.getChainId());
+        step.setChainName(approvalChainService.chainName(request.getChainId()));
+        step.setStageNumber(current);
+        step.setStageCount(stageCount);
+        step.setApproved(approved);
+        step.setFinalStage(current >= stages.size());
+        step.setOverruled(previous != null && previous.isApproved() != approved);
+        step.setMessage(text);
+        boolean timed = approved && ttlMinutes != null && ttlMinutes > 0;
+        step.setTtlMinutes(timed ? ttlMinutes : null);
+        step.setReRequestable(approved && !timed ? null : !Boolean.FALSE.equals(reRequestable));
+        step.setDecidedBy(decider);
+        step.setDecidedAt(new Date());
+
+        String overruled = step.isOverruled()
+                ? ", overruling stage " + previous.getStageNumber()
+                        + (previous.isApproved() ? "'s approval" : "'s rejection")
+                : "";
+        return step.isFinalStage()
+                ? decideFinalStage(request, step, overruled, decider)
+                : advanceStage(request, step, overruled, stages, decider);
+    }
+
+    private ChainDecision decideFinalStage(CalloutRequest request, ApprovalStep step, String overruled,
+                                           String decider) {
+        Delivery delivery = deliver(request, request.getRequestId(), step.isApproved(), step.getMessage(),
+                step.getTtlMinutes(), step.getReRequestable(), decider,
+                " as the final approver (stage " + step.getStageNumber() + " of " + step.getStageCount() + ")"
+                        + overruled);
+        if (delivery.outcome() != DecisionOutcome.DELIVERED) {
+            return new ChainDecision(delivery.outcome(), false);
+        }
+        step.setEmailed(delivery.emailed());
+        requesterNotificationService.notifyFinalByHub(request, step);
+        approvalStepService.saveQuietly(step);
+        return new ChainDecision(DecisionOutcome.DELIVERED, step.isEmailed() || step.isHubNotified());
     }
 
     /**
@@ -232,24 +320,30 @@ public class DecisionService {
     }
 
     /**
-     * Advance a chained request to its next stage without contacting Access.
-     * {@code state} is deliberately left "pending" — see {@code
-     * CalloutRequest.currentStage}'s javadoc for why. Hub-notifies whoever is
-     * eligible for the new current stage.
+     * Record a stage before the last one and hand the request to the next,
+     * without contacting Access. {@code state} is deliberately left "pending"
+     * — see {@code CalloutRequest.currentStage}'s javadoc for why. Tells the
+     * next stage's approvers, and sends the message to the requester.
      */
-    private DecisionOutcome advanceStage(CalloutRequest request, int currentStage, List<ApprovalStage> stages,
-                                         String message, String decider) {
-        int totalStages = stages.size();
-        request.setCurrentStage(currentStage + 1);
-        approvalsRepository.save(request);
-        String note = (message != null && !message.isBlank()) ? " — " + message : "";
-        auditService.recordFor("stage-approved", request,
-                "Stage " + currentStage + " of " + totalStages + " approved by " + decider + note
-                        + " — now awaiting stage " + (currentStage + 1), decider);
+    private ChainDecision advanceStage(CalloutRequest request, ApprovalStep step, String overruled,
+                                       List<ApprovalStage> stages, String decider) {
+        String owner = request.getAssignedOwner();
+        if (!approvalStepService.recordAndAdvance(request, step)) {
+            return new ChainDecision(DecisionOutcome.STAGE_CHANGED, false);
+        }
+        int next = step.getStageNumber() + 1;
+        auditService.recordFor(step.isApproved() ? "stage-approved" : "stage-rejected", request,
+                "Stage " + step.getStageNumber() + " of " + step.getStageCount()
+                        + (step.isApproved() ? " approved by " : " rejected by ") + decider + overruled
+                        + " (" + step.describeSettings() + ") — " + step.getMessage()
+                        + (owner == null || owner.isBlank() ? "" : " — claim by " + owner + " ended")
+                        + " — now awaiting stage " + next, decider);
         sseController.publishQueueUpdate("queue-updated");
-        stages.stream().filter(s -> s.getStageOrder() == currentStage + 1).findFirst()
+        stages.stream().filter(s -> s.getStageOrder() == next).findFirst()
                 .ifPresent(nextStage -> approvalChainService.notifyStageApprovers(
-                        request, request.getChainId(), nextStage));
-        return DecisionOutcome.STAGE_ADVANCED;
+                        request, request.getChainId(), nextStage, step));
+        requesterNotificationService.notifyStage(request, step);
+        approvalStepService.saveQuietly(step);
+        return new ChainDecision(DecisionOutcome.STAGE_ADVANCED, step.isEmailed() || step.isHubNotified());
     }
 }

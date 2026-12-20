@@ -113,6 +113,7 @@ export type AuditAction =
   // Multi-stage approval chains (#53)
   | 'chain-matched'
   | 'stage-approved'
+  | 'stage-rejected'
   // Delegation and escalation (#51)
   | 'request-claimed'
   | 'request-released'
@@ -174,6 +175,39 @@ export interface ApprovalStage {
   stageOrder: number
   approverType: 'ROLE' | 'GROUP' | 'USER'
   approverValue: string
+}
+
+/** What one approver decided at one stage. A later stage can overrule it. */
+export interface ApprovalStep {
+  id: number
+  stageNumber: number
+  stageCount: number
+  approved: boolean
+  /** True for the last stage, whose choice is the official decision. */
+  finalStage: boolean
+  /** True when this reversed the previous stage's approve or reject. */
+  overruled: boolean
+  message: string
+  ttlMinutes: number | null
+  reRequestable: boolean | null
+  decidedBy: string
+  decidedAt: string
+  emailed: boolean
+  hubNotified: boolean
+}
+
+/** GET /api/approvals/requests/{id}/chain */
+export interface ChainProgress {
+  chainName: string | null
+  currentStage: number
+  stageCount: number
+  stages: ApprovalStage[]
+  steps: ApprovalStep[]
+  /** Who claimed or was assigned the current stage. Ends when the stage is decided. */
+  assignedOwner: string | null
+  assignedAt: string | null
+  /** Why this user may not decide the current stage; only filled in when asked for. */
+  ineligibleReason: string | null
 }
 
 export interface TenantStatus {

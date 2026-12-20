@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { describeStage } from '../lib/chains'
 import { getCsrfToken } from '../utils/csrf'
 import { useAuth } from '../hooks/useAuth'
 import { canAdminister, FORBIDDEN_MESSAGE } from '../lib/permissions'
@@ -38,12 +39,6 @@ function describeChain(chain: ApprovalChain): string {
   const app = chain.appPattern && chain.appPattern !== '*' ? `app "${chain.appPattern}"` : 'any app'
   const group = chain.groupName ? ` from group "${chain.groupName}"` : ''
   return `Requires sequential approval for ${app}${group}`
-}
-
-function describeStage(stage: DraftStage): string {
-  if (stage.approverType === 'ROLE') return `Anyone with the ${stage.approverValue} role`
-  if (stage.approverType === 'USER') return `${stage.approverValue} specifically`
-  return `Anyone in Access group "${stage.approverValue}"`
 }
 
 export default function ChainsPage() {
@@ -249,13 +244,14 @@ export default function ChainsPage() {
     <div>
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Approval Chains</h1>
       <p className="text-sm text-gray-500 mb-2 max-w-3xl">
-        A chain requires sequential approval by different stages before a request reaches
-        Omnissa Access — an app that matches a chain's app name / group needs every stage's
-        approval, in order, rather than any one approver deciding it. Rejecting at any stage
-        rejects the whole request immediately.
+        A request that matches a chain's app name or group goes through every stage in order.
+        Each approver sees what the earlier ones chose and can overrule it. The last stage is the
+        final approver, whose choice is the official decision sent to Omnissa Access.
       </p>
       <p className="text-xs text-gray-400 mb-6 max-w-3xl">
-        A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
+        Rejecting at an earlier stage does not end the request; it goes to the next approver.
+        Every approver in a chain must write a message, which is sent to the requester as each
+        stage is decided. A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
         require sequential human judgment. Each stage requires anyone holding a role, anyone in a
         specific Access group, or one named person; a stage nobody can satisfy makes the chain
         unusable, so a chain with no stages is never matched.
@@ -341,6 +337,14 @@ export default function ChainsPage() {
                               <li key={i} className="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-3 py-2">
                                 <span className="text-xs font-medium text-gray-400 w-14 shrink-0">Stage {i + 1}</span>
                                 <span className="flex-1 text-sm text-gray-700">{describeStage(stage)}</span>
+                                {i === draftStages.length - 1 && (
+                                  <span
+                                    title="This stage's choice is the official decision sent to Omnissa Access"
+                                    className="shrink-0 rounded-full bg-omnissa-light text-omnissa px-2 py-0.5 text-xs font-medium"
+                                  >
+                                    Final decision
+                                  </span>
+                                )}
                                 {editable && (
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button

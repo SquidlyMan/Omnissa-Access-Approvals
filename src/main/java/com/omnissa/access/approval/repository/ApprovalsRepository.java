@@ -4,8 +4,11 @@ import com.omnissa.access.approval.model.CalloutRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -78,6 +81,19 @@ public interface ApprovalsRepository extends JpaRepository<CalloutRequest, Long>
     }
     Integer countByState(String state);
     Integer countByResourceName(String resourceName);
+
+    /**
+     * Move a chained request from one stage to the next, only if it is still
+     * pending at that stage. Returns the number of rows changed, so 0 means
+     * another approver decided it first. Ownership ends with the stage: whoever
+     * claimed it has done their part, and the next stage belongs to others.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE CalloutRequest c SET c.currentStage = :next, c.assignedOwner = null, "
+            + "c.assignedAt = null WHERE c.id = :id "
+            + "AND c.state = 'pending' AND COALESCE(c.currentStage, 1) = :current")
+    int advanceStage(@Param("id") Long id, @Param("current") int current, @Param("next") int next);
 
     @Query("SELECT DISTINCT c.resourceName FROM CalloutRequest c")
     List<String> findDistinctResourceNames();

@@ -260,6 +260,14 @@ public class EntitlementsInterfaceImpl implements EntitlementsInterface {
         }
     }
 
+    @Override
+    public String findRequesterId(CalloutRequest request) {
+        if (request.getScimUserId() != null) {
+            return request.getScimUserId();
+        }
+        return resolveSubjectId(request, client(), RestPreconditions.omnissaServerBaseUrl());
+    }
+
     private String resolveSubjectId(CalloutRequest request, OmnissaRestClient restClient, String base) {
         JsonNode items = readListing(restClient, base, request.getResourceUuid());
         String sid = (items != null) ? matchSubjectId(items, requesterEmail(request), requesterUserName(request)) : null;

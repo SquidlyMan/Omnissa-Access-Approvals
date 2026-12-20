@@ -32,6 +32,8 @@ Consequences of that rule, all intentional:
 - The Review button stays available to every approver, whoever holds the request.
 - A claim never narrows who may decide. Only an [approval chain](approval-chains.md)
   stage does that, and admins can still decide any stage.
+- On an approval chain a claim covers the current stage only, and ends when that
+  stage is decided.
 - Claiming does **not** steal a claim somebody else holds (you get a clear
   conflict instead).
 - **Any** approver may release **any** claim, so a request is never welded to

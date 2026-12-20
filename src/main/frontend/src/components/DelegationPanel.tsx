@@ -9,7 +9,7 @@ export function ownerLabel(owner: string): string {
   return at > 0 ? owner.slice(0, at) : owner
 }
 
-function describeAge(iso: string | null | undefined): string {
+export function describeAge(iso: string | null | undefined): string {
   if (!iso) return ''
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
   if (minutes < 60) return `${minutes} min`
@@ -105,8 +105,9 @@ export default function DelegationPanel({ request, onChanged }: Props) {
       </div>
 
       <p className="text-xs text-gray-400 mb-4">
-        Ownership is advisory. Any approver can decide this request whoever holds it — a claim
-        makes work visible, it never blocks a decision.
+        {request.chainId != null
+          ? 'Ownership is advisory and covers the current stage only. Anyone who may decide this stage can, whoever holds it, and the claim ends when the stage is decided.'
+          : 'Ownership is advisory. Any approver can decide this request whoever holds it — a claim makes work visible, it never blocks a decision.'}
       </p>
 
       <div className="flex flex-wrap gap-2">

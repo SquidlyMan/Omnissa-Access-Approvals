@@ -270,8 +270,20 @@ the usual case — expires every one of them.*
 ### 2.7 Approval Chains
 
 The Chains page manages **multi-stage approval chains**. Only administrators can change a chain; Approvers and Viewers can read them. A request matching a chain's application-name pattern and/or Access group needs
-sequential approval from every one of the chain's stages, in order, rather than
-any one approver deciding it outright.
+a decision from every one of the chain's stages, in order, rather than any one
+approver deciding it outright.
+
+- **Each approver overrules the one before.** The review dialog shows what every
+  earlier approver chose, with the access duration, whether the user may request
+  again, and the message. It starts from those settings, and any of them can be
+  changed.
+- **The final approver makes the official decision.** Only the last stage's
+  choice and settings are sent to Omnissa Access. Rejecting at an earlier stage
+  does not end the request; it goes to the next approver.
+- **Every approver must write a message**, up to 255 characters. It goes to the
+  requester as each stage is decided, by e-mail and as a Hub Notification where
+  available, marked as not final and without naming the approver. If neither can
+  be delivered, the approver is told. Outside a chain the message is optional.
 
 - A matched request is exempt from Auto-Approval Rules — a chain exists
   specifically to require sequential human judgment, so an auto-rule is never
@@ -283,9 +295,10 @@ any one approver deciding it outright.
   local accounts. A named-person stage is the narrowest, and so the only one
   that becomes undecidable when that person leaves; the administrator override
   is what keeps that from being a dead end.
-- Approving a non-final stage never contacts Omnissa Access; the request stays
-  pending and advances to the next stage. Rejecting at any stage rejects the
-  whole request immediately.
+- The request stays pending until the last stage is decided. The request page
+  lists every stage, and the queue marks the request **Chain · stage N**. A
+  claim or an assignment covers the current stage only and ends when it is
+  decided.
 - Administrators may always decide any stage of any chain — the same
   break-glass precedent used elsewhere in the tool, so a chain whose stage
   requirement can no longer be satisfied (e.g. a deleted Access group) is never
@@ -300,9 +313,9 @@ any one approver deciding it outright.
 whole-request expiry rule.
 
 Every chain decision appears in the audit trail — `chain-matched` when a
-request is routed into a chain, `stage-approved` for each stage along the way,
-and the final stage's decision recorded exactly like any other approval or
-rejection.
+request is routed into a chain, `stage-approved` or `stage-rejected` for each
+stage before the last with its settings and message, and the final stage's
+decision recorded like any other approval or rejection.
 
 ![](assets/approval-chains.png)
 

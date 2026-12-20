@@ -2,7 +2,9 @@ package com.omnissa.access.approval.service;
 
 import com.omnissa.access.approval.model.ApprovalChain;
 import com.omnissa.access.approval.model.ApprovalStage;
+import com.omnissa.access.approval.model.ApprovalStep;
 import com.omnissa.access.approval.model.CalloutRequest;
+import com.omnissa.access.approval.model.ChainProgress;
 import com.omnissa.access.approval.model.GroupMember;
 import com.omnissa.access.approval.model.HubNotificationOutcome;
 import com.omnissa.access.approval.model.security.AuthorityName;
@@ -202,14 +204,45 @@ public class ApprovalChainService {
     }
 
     /**
+     * Where a request stands in its chain and what was decided so far.
+     *
+     * @param ineligibleReason passed through; see {@link #ineligibilityReason}
+     */
+    public ChainProgress progress(CalloutRequest request, List<ApprovalStep> steps, String ineligibleReason) {
+        List<ApprovalStage> stages = stagesFor(request.getChainId());
+        // The last recorded name covers a chain deleted while its request lives on.
+        String name = chainName(request.getChainId());
+        if (name == null && !steps.isEmpty()) {
+            name = steps.get(steps.size() - 1).getChainName();
+        }
+        int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
+        return new ChainProgress(name, current, stages.size(), stages, steps,
+                request.getAssignedOwner(), request.getAssignedAt(), ineligibleReason);
+    }
+
+    /** The chain's name, or null when it has been deleted. */
+    public String chainName(Long chainId) {
+        return chainRepository.findById(chainId).map(ApprovalChain::getName).orElse(null);
+    }
+
+    /** {@link #notifyStageApprovers(CalloutRequest, Long, ApprovalStage, ApprovalStep)} for the first stage. */
+    public void notifyStageApprovers(CalloutRequest request, Long chainId, ApprovalStage stage) {
+        notifyStageApprovers(request, chainId, stage, null);
+    }
+
+    /**
      * Hub-notifies whoever is eligible for {@code stage} that it's now
      * awaiting a decision — called both when a request first enters a chain
      * (stage 1) and after each stage advance. Looks the chain up by id so
      * callers (the ingest path, the decision path) don't each need to carry
      * an {@link ApprovalChain} instance around just for this. Never throws:
      * a notification failure must not affect the decision it's reporting on.
+     *
+     * @param previous what the stage before decided, so the next approver knows
+     *                 before opening the request; null for the first stage
      */
-    public void notifyStageApprovers(CalloutRequest request, Long chainId, ApprovalStage stage) {
+    public void notifyStageApprovers(CalloutRequest request, Long chainId, ApprovalStage stage,
+                                     ApprovalStep previous) {
         try {
             ApprovalChain chain = chainRepository.findById(chainId).orElse(null);
             if (chain == null) {
@@ -229,7 +262,10 @@ public class ApprovalChainService {
             String title = "Approval needed: " + safe(request.getResourceName());
             String description = "Stage " + stage.getStageOrder() + " of chain \"" + chain.getName()
                     + "\" is awaiting your decision for " + safe(request.getResourceName())
-                    + " (requested by " + safe(request.getUserId()) + ").";
+                    + " (requested by " + safe(request.getUserId()) + ")."
+                    + (previous == null ? "" : " Stage " + previous.getStageNumber() + " "
+                            + (previous.isApproved() ? "approved" : "rejected") + " it: "
+                            + previous.describeSettings() + ". You can change this.");
             String deepLink = (appBaseUrl != null && !appBaseUrl.isBlank())
                     ? (appBaseUrl.endsWith("/") ? appBaseUrl.substring(0, appBaseUrl.length() - 1) : appBaseUrl)
                             + "/requests/" + request.getRequestId()

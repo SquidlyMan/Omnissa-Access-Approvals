@@ -8,12 +8,14 @@ import com.omnissa.access.approval.model.AutoRule;
 import com.omnissa.access.approval.model.CalloutOperation;
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.CalloutResponse;
+import com.omnissa.access.approval.model.ChainDecision;
 import com.omnissa.access.approval.model.DecisionOutcome;
 import com.omnissa.access.approval.model.DecisionRequest;
 import com.omnissa.access.approval.model.Mappings;
 import com.omnissa.access.approval.service.ApprovalChainService;
 import com.omnissa.access.approval.util.Csv;
 import com.omnissa.access.approval.repository.ApprovalsRepository;
+import com.omnissa.access.approval.service.ApprovalStepService;
 import com.omnissa.access.approval.util.AuditService;
 import com.omnissa.access.approval.util.CustomContentTypes;
 import com.omnissa.access.approval.util.MailNotification;
@@ -74,6 +76,9 @@ public class ApprovalController {
 
     @Autowired
     ApprovalChainService approvalChainService;
+
+    @Autowired
+    ApprovalStepService approvalStepService;
 
     @Autowired
     com.omnissa.access.approval.service.DelegationService delegationService;
@@ -152,6 +157,29 @@ public class ApprovalController {
     }
 
     /**
+     * What earlier approvers in the request's approval chain decided, with
+     * their settings and messages, and which stage is next. 404 when the
+     * request is not on a chain.
+     *
+     * @param eligibility also say whether the caller may decide the current
+     *                    stage. Off by default: for an Access group stage the
+     *                    answer needs a live directory lookup.
+     */
+    @GetMapping("/requests/{requestId}/chain")
+    public ResponseEntity<?> getChainProgress(@PathVariable String requestId,
+                                              @RequestParam(defaultValue = "false") boolean eligibility,
+                                              Authentication authentication) {
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        if (request == null || request.getChainId() == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "This request is not on an approval chain."));
+        }
+        String reason = eligibility ? approvalChainService.ineligibilityReason(request, authentication) : null;
+        return ResponseEntity.ok(approvalChainService.progress(
+                request, approvalStepService.stepsFor(requestId), reason));
+    }
+
+    /**
      * Permanently delete a request's LOCAL record from the approval tool. This
      * is an administrative cleanup for stale/orphaned entries (e.g. a request
      * Omnissa Access has already closed but the tool still shows) — it does NOT
@@ -194,6 +222,7 @@ public class ApprovalController {
         auditService.recordFor("request-deleted", request, detail);
         logger.warn("LOCAL REQUEST DELETED by {}: requestId={} resourceName={} state={} operation={}",
                 admin, requestId, request.getResourceName(), request.getState(), request.getOperation());
+        approvalStepService.forget(requestId);
         approvalsRepository.delete(request);
         sseController.publishQueueUpdate("queue-updated");
         return ResponseEntity.ok(Map.of("deleted", true, "requestId", requestId));
@@ -547,6 +576,9 @@ public class ApprovalController {
                         decision.getRequestId(), auditService.currentAdmin(), reason);
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", reason));
             }
+            if (existingRequest.getChainId() != null) {
+                return decideChainStage(existingRequest, decision);
+            }
         }
         try {
             DecisionOutcome outcome = decisionService.decide(decision.getRequestId(), decision.isApproved(),
@@ -562,6 +594,28 @@ public class ApprovalController {
             logger.error("Error processing approval response", e);
         }
         return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    /** One stage of an approval chain. The message is required here and optional everywhere else. */
+    private ResponseEntity<?> decideChainStage(CalloutRequest request, DecisionRequest decision) {
+        try {
+            ChainDecision result = decisionService.decideChained(request, decision.isApproved(),
+                    decision.getMessage(), decision.getTtlMinutes(), decision.getReRequestable(),
+                    decision.getStage(), auditService.currentAdmin());
+            if (result.outcome() == DecisionOutcome.STAGE_CHANGED) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
+                        "Another approver decided this stage after you opened it. Nothing was submitted. "
+                                + "Close this and open the request again to see their decision."));
+            }
+            return ResponseEntity.ok(Map.of("outcome", result.outcome().name().toLowerCase(),
+                    "requesterNotified", result.requesterNotified()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Error deciding a chain stage for requestId={}", request.getRequestId(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error",
+                    "The decision could not be processed. Open the request again to see its current state."));
+        }
     }
 
     @DeleteMapping("/remote")

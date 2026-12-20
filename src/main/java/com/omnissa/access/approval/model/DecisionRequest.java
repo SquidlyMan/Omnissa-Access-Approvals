@@ -19,6 +19,11 @@ public class DecisionRequest {
     @Nullable final Integer ttlMinutes;
     /** For timed grants: true (default) = re-requestable after expiry; false = permanent revoke. */
     @Nullable final Boolean reRequestable;
+    /**
+     * For a request on an approval chain: the stage the approver was looking
+     * at. Refused when the request has moved on since. Null skips the check.
+     */
+    @Nullable final Integer stage;
 
     @JsonCreator
     public DecisionRequest(
@@ -26,12 +31,14 @@ public class DecisionRequest {
                       @JsonProperty("approved")      boolean approved,
             @Nullable @JsonProperty("message")       String message,
             @Nullable @JsonProperty("ttlMinutes")    Integer ttlMinutes,
-            @Nullable @JsonProperty("reRequestable") Boolean reRequestable) {
+            @Nullable @JsonProperty("reRequestable") Boolean reRequestable,
+            @Nullable @JsonProperty("stage")         Integer stage) {
         this.requestId = requestId;
         this.approved = approved;
         this.message = message;
         this.ttlMinutes = ttlMinutes;
         this.reRequestable = reRequestable;
+        this.stage = stage;
     }
 
     @Nonnull public String getRequestId() { return requestId; }
@@ -39,6 +46,7 @@ public class DecisionRequest {
     @Nullable public String getMessage() { return message; }
     @Nullable public Integer getTtlMinutes() { return ttlMinutes; }
     @Nullable public Boolean getReRequestable() { return reRequestable; }
+    @Nullable public Integer getStage() { return stage; }
 
     /** The Access-facing response, without the JIT TTL. */
     public CalloutResponse toCalloutResponse() {

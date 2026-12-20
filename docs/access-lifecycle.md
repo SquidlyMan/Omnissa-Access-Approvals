@@ -188,7 +188,8 @@ All need a signed-in session and are CSRF-protected. Deciding, revoking and lift
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/approvals/response` | Decide a request (`approved`, optional `ttlMinutes`, `reRequestable`) |
+| `POST /api/approvals/response` | Decide a request (`approved`, optional `message`, `ttlMinutes`, `reRequestable`). On an [approval chain](approval-chains.md) it decides the current stage, and `message` is required |
+| `GET /api/approvals/requests/{id}/chain` | Every stage of the request's approval chain, with what each approver decided |
 | `POST /api/approvals/requests/{id}/revoke?permanent=false\|true` | Revoke an approved grant |
 | `POST /api/approvals/requests/{id}/allow-rerequest` | Lift a block |
 | `DELETE /api/approvals/requests/{id}` | Delete the local record only |

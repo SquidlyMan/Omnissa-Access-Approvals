@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **In an approval chain, each approver now overrules the one before, and the
+  final approver makes the official decision.** Rejecting at an earlier stage
+  used to end the request at once. It now goes to the next approver, and only
+  the last stage's choice is sent to Omnissa Access. A request that matches no
+  chain is decided exactly as before.
+- **Every approver in a chain must write a message to the requester**, up to
+  255 characters. It is sent as each stage is decided, by e-mail and as a Hub
+  Notification where the tenant supports it. It shows the stage and whether it
+  was approved or rejected, says that it is not final, and does not name the
+  approver. When neither can be delivered, the approver is told. Outside a
+  chain the message stays optional.
+- `POST /api/approvals/response` answers `400` for a chained request without a
+  `message`. It accepts an optional `stage` and answers `409` when the request
+  has moved on since.
+
+### Added
+
+- **Every approver in a chain sees what the earlier ones decided**: approve or
+  reject, the access duration, whether the user may request again, and their
+  message. The review dialog starts from those settings, and any of them can be
+  changed. The request page lists every stage, the queue marks chained
+  requests, and the Chains page marks the last stage as the final decision.
+- `GET /api/approvals/requests/{requestId}/chain` returns the same history.
+- The audit trail records `stage-rejected`, and each stage's settings.
+
+### Fixed
+
+- **Settings chosen before the last stage of a chain were lost.** An approver
+  who picked 5 minutes at stage 1 saw it accepted, but it was never stored, and
+  the final approver's dialog started at Permanent.
+- **A claim no longer carries over to the next stage of a chain.** Whoever
+  claimed stage 1 was still shown as the owner at stage 2 and later. The claim
+  now ends when its stage is decided, and the review dialog and request page
+  show who holds the current stage.
+- **Two people deciding the same stage together no longer skip a stage.** The
+  second decision counted as the next stage's. It is now refused.
+
 ## [1.25.3] - 2026-12-20
 
 A security and fix release. It moves Tomcat to 11.0.30, which fixes 18 issues
