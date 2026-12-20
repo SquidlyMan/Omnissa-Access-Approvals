@@ -907,6 +907,36 @@ export default function HelpPage() {
           <p>
             A request that matches no chain is decided by one approver, and the message is optional.
           </p>
+          <p className="font-medium text-gray-800">Ownership of a stage</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              Opening the review claims the stage for you, and Cancel gives it back. Only the owner can
+              submit the stage's decision.
+            </li>
+            <li>
+              If someone else holds it, the dialog shows who and for how long. Anyone who may decide the
+              stage can press <span className="font-medium text-gray-800">Take over</span>, so an absent
+              owner never blocks a request.
+            </li>
+            <li>
+              A stage can only be claimed by, or assigned to, someone who may decide it. The claim ends when
+              the stage is decided.
+            </li>
+            <li>
+              One person cannot decide two stages of the same request. Admins can, so a small team is never
+              stuck.
+            </li>
+          </ul>
+          <p className="font-medium text-gray-800">Time limit</p>
+          <p>
+            Each chain can decline a request when one stage waits too long. Set it on the Chains page under{' '}
+            <span className="font-medium text-gray-800">Decline the request if a stage waits longer than</span>.
+            New chains start at 3 days; chains made before 1.26.0 have no limit until you set one. Every stage
+            gets the full time, and a claim does not stop the clock. When it runs out, the whole request is
+            declined, the requester is told why and may request again, and the reason is kept in the request's
+            history and in the audit trail as{' '}
+            <span className="font-medium text-gray-800">stage-timed-out</span>.
+          </p>
           <p className="font-medium text-gray-800">Stages</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>
@@ -918,19 +948,17 @@ export default function HelpPage() {
               Each stage requires <span className="font-medium text-gray-800">anyone
               holding a role</span> (Admin, Approver, Viewer or Auditor),{' '}
               <span className="font-medium text-gray-800">anyone in a specific Access group</span>{' '}
-              — read the group's id from the same place role-mapping ids come from,{' '}
-              <Code>GET /api/auth/claims</Code> after signing in — or{' '}
+              — a real group in Omnissa Access, entered by its exact name or its ID — or{' '}
               <span className="font-medium text-gray-800">one named person</span>, matched on the
               username or email they sign in with. Meeting the stage is not enough on its own: the
               person must also hold Approver or Admin to decide. A Viewer or Auditor stage can
-              only be met by someone who also holds Approver, or by an Admin.
+              only be met by someone who also holds Approver, or by an Admin. For admins, the Chains
+              page shows how many people can decide each saved stage, and warns when nobody can.
             </li>
             <li>
               The request stays pending until the last stage is decided. The request page shows
               every stage, and the queue marks it{' '}
-              <span className="font-medium text-gray-800">Chain · stage N</span>. A claim or an
-              assignment covers the current stage only, shows on that stage, and ends when the stage
-              is decided.
+              <span className="font-medium text-gray-800">Chain · stage N</span>.
             </li>
             <li>
               Admins may always decide any stage of any chain (the same break-glass precedent as
@@ -948,14 +976,14 @@ export default function HelpPage() {
             first enters a chain and after every stage advance, if Hub Notifications is available on
             your tenant. From stage 2 it says what the stage before decided. For a role-based stage, recipients are everyone in the Access group(s)
             mapped to that role in <EnvVar name="OMNISSA_ROLE_MAP" /> — no separate configuration
-            needed. These notifications are informational only; deciding a request always happens by
+            needed. Someone who decided an earlier stage is left out. If nobody can be found for a stage,
+            the admins are told instead. These notifications are informational only; deciding a request always happens by
             signing in to this tool, never from an action button on the notification itself.
           </p>
-          <p className="font-medium text-gray-800">What's not here yet</p>
           <p>
-            A stage with nobody acting on it is covered only by the ordinary whole-request expiry
-            auto-rule, the same as an unstaged pending request — there is no separate per-stage
-            timeout or escalation. That rule rejects the request whichever stage it is at.
+            If an expiry rule has an escalation interval, each stage gets its own reminder, counted from
+            when that stage started and sent to that stage's approvers. An expiry rule still rejects a
+            request by its total age, whichever stage it is at.
           </p>
           <p className="font-medium text-gray-800">Naming one person</p>
           <p>

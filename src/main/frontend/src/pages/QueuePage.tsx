@@ -35,6 +35,7 @@ const AUDIT_ACTION_STYLES: Record<AuditAction, string> = {
   'chain-matched':          'bg-indigo-100 text-indigo-800',
   'stage-approved':         'bg-green-100 text-green-800',
   'stage-rejected':         'bg-red-100 text-red-800',
+  'stage-timed-out':        'bg-red-100 text-red-800',
   'request-claimed':        'bg-blue-100 text-blue-800',
   'request-released':       'bg-gray-100 text-gray-600',
   'request-escalated':      'bg-amber-100 text-amber-800',
@@ -356,7 +357,9 @@ export default function QueuePage() {
                         Viewer who can see the queue. */}
                     {req.state === 'pending' && req.assignedOwner && (
                       <span
-                        title="Advisory only — any approver can still decide this request"
+                        title={req.chainId != null
+                          ? 'Holds this stage — anyone who may decide it can take it over'
+                          : 'Advisory only — any approver can still decide this request'}
                         className="inline-block rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-xs font-medium"
                       >
                         {ownerLabel(req.assignedOwner)}

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChainProgress } from '../types'
 import { getCsrfToken } from '../utils/csrf'
 import { formatDuration } from '../utils/duration'
 import { FORBIDDEN_MESSAGE } from '../lib/permissions'
 import { MAX_MESSAGE_LENGTH } from '../lib/chains'
 import ChainHistory from './ChainHistory'
+import { describeAge, ownerLabel } from './DelegationPanel'
 
 interface Props {
   requestId: string
@@ -45,11 +46,59 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
   // The decision was recorded, but the requester could not be told.
   const [notNotified, setNotNotified] = useState(false)
 
+  // Set when this dialog made the claim, so Cancel gives the stage back.
+  const claimedHere = useRef(false)
+  const [takingOver, setTakingOver] = useState(false)
+
+  /** Claim the stage, or take it over. Resolves to the chain as it is afterwards. */
+  const hold = useCallback(async (progress: ChainProgress, action: 'claim' | 'take-over'): Promise<ChainProgress> => {
+    const res = await fetch(`/api/approvals/requests/${requestId}/${action}`, {
+      method: 'POST', credentials: 'include', headers: { 'X-XSRF-TOKEN': getCsrfToken() },
+    })
+    if (!res.ok) {
+      const body: { error?: string } | null = await res.json().catch(() => null)
+      throw new Error(body?.error || `Server error ${res.status}`)
+    }
+    const data: { assignedOwner: string } = await res.json()
+    claimedHere.current = true
+    return { ...progress, assignedOwner: data.assignedOwner, assignedAt: new Date().toISOString(), heldByCaller: true }
+  }, [requestId])
+
+  async function takeOver() {
+    if (!chain) return
+    setTakingOver(true)
+    setError('')
+    try {
+      setChain(await hold(chain, 'take-over'))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not take over this stage')
+    } finally {
+      setTakingOver(false)
+    }
+  }
+
+  function cancel() {
+    if (claimedHere.current) {
+      // mine=true: never ends the claim of someone who took over meanwhile.
+      fetch(`/api/approvals/requests/${requestId}/release?mine=true`, {
+        method: 'POST', credentials: 'include', headers: { 'X-XSRF-TOKEN': getCsrfToken() },
+      }).catch(() => { /* the claim stays visible and anyone eligible can take it over */ })
+    }
+    onClose()
+  }
+
   useEffect(() => {
     if (!chained) return
     let stale = false
     fetch(`/api/approvals/requests/${requestId}/chain?eligibility=true`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`Server error ${r.status}`)))
+      // Opening the review claims an unclaimed stage. If someone else claims it
+      // in that moment, the dialog shows them as the owner instead.
+      .then((progress: ChainProgress) =>
+        stale || progress.ineligibleReason || progress.assignedOwner ? progress
+          : hold(progress, 'claim').catch(() =>
+              fetch(`/api/approvals/requests/${requestId}/chain?eligibility=true`, { credentials: 'include' })
+                .then(r => r.ok ? r.json() : progress)))
       .then((progress: ChainProgress) => {
         if (stale) return
         setChain(progress)
@@ -67,16 +116,17 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
       })
       .catch(() => { if (!stale) setError('Could not load the approval chain. Close this and try again.') })
     return () => { stale = true }
-  }, [chained, requestId])
+  }, [chained, requestId, hold])
 
   const finalStage = chain !== null && chain.currentStage >= chain.stageCount
   const blocked = chain?.ineligibleReason ?? null
+  const heldByOther = chain !== null && !blocked && !chain.heldByCaller
   const messageMissing = chained && message.trim() === ''
   const done = expired || notNotified
   const submitLabel = !chain ? 'Submit' : finalStage ? 'Submit final decision' : `Submit stage ${chain.currentStage}`
 
   async function submit() {
-    if (approved === null || messageMissing || (chained && !chain)) return
+    if (approved === null || messageMissing || heldByOther || (chained && !chain)) return
     setSubmitting(true)
     setError('')
     try {
@@ -148,6 +198,21 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
               <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
                 You can't decide this stage. {blocked}
               </p>
+            )}
+            {heldByOther && (
+              <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Held by <span className="font-medium">{chain.assignedOwner ? ownerLabel(chain.assignedOwner) : 'someone else'}</span>
+                  {chain.assignedAt && ` for ${describeAge(chain.assignedAt)}`}. Only the owner can submit.
+                </span>
+                <button
+                  onClick={takeOver}
+                  disabled={takingOver}
+                  className="px-3 py-1.5 text-sm rounded-lg border border-amber-300 bg-white text-amber-900 hover:bg-amber-100 disabled:opacity-50 transition-colors"
+                >
+                  {takingOver ? 'Taking over…' : 'Take over'}
+                </button>
+              </div>
             )}
             {chain.steps.length > 0 && !blocked && (
               <p className="mt-3 text-xs text-gray-500">
@@ -300,7 +365,7 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
           ) : (
             <>
               <button
-                onClick={onClose}
+                onClick={cancel}
                 disabled={submitting}
                 className="px-4 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
               >
@@ -308,7 +373,7 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
               </button>
               <button
                 onClick={submit}
-                disabled={approved === null || submitting || messageMissing || blocked !== null || (chained && !chain)}
+                disabled={approved === null || submitting || messageMissing || blocked !== null || heldByOther || (chained && !chain)}
                 className="px-4 py-2 text-sm rounded-lg bg-omnissa text-white font-medium hover:bg-omnissa-dark disabled:opacity-50 transition-colors"
               >
                 {submitting ? 'Submitting…' : submitLabel}

@@ -64,6 +64,10 @@ public class ApprovalStage {
     /** A {@code ROLE_*} authority name, or an Access group id, per {@link #approverType}. */
     private String approverValue;
 
+    /** The Access group's name, for a {@code GROUP} stage stored by id. Display only. */
+    @jakarta.annotation.Nullable
+    private String approverLabel;
+
     public ApprovalStage() {
     }
 
@@ -81,4 +85,18 @@ public class ApprovalStage {
 
     public String getApproverValue() { return approverValue; }
     public void setApproverValue(String approverValue) { this.approverValue = approverValue; }
+
+    @jakarta.annotation.Nullable public String getApproverLabel() { return approverLabel; }
+    public void setApproverLabel(@jakarta.annotation.Nullable String approverLabel) { this.approverLabel = approverLabel; }
+
+    /** Who may decide this stage, in words. */
+    public String describe() {
+        if ("ROLE".equalsIgnoreCase(approverType)) {
+            return "anyone with the " + approverValue + " role";
+        }
+        if ("USER".equalsIgnoreCase(approverType)) {
+            return approverValue;
+        }
+        return "anyone in the Access group \"" + (approverLabel != null ? approverLabel : approverValue) + "\"";
+    }
 }

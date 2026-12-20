@@ -96,13 +96,14 @@ export default function RequestDetailPage() {
 
   // What each approver decided. Null chainId = not on a chain, nothing to show.
   const chainId = req?.chainId
+  const owner = req?.assignedOwner
   useEffect(() => {
     if (chainId == null) { setChain(null); return }
     fetch(`/api/approvals/requests/${requestId}/chain`, { credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .then(setChain)
       .catch(() => setChain(null))
-  }, [requestId, chainId])
+  }, [requestId, chainId, owner])
 
   if (loading) return <p className="text-sm text-gray-400 py-10 text-center">Loading…</p>
   if (!req) return <p className="text-sm text-red-500 py-10 text-center">{loadError || 'Request not found.'}</p>
@@ -198,7 +199,7 @@ export default function RequestDetailPage() {
 
       {/* Ownership and escalation (#51) — pending requests only. */}
       {req.state === 'pending' && mayDecide && (
-        <DelegationPanel request={req} onChanged={setReq} />
+        <DelegationPanel request={req} onChanged={setReq} heldByCaller={chain?.heldByCaller} />
       )}
 
       {/* Action. Deliberately NOT gated on who holds the request: a claim is
@@ -287,7 +288,16 @@ export default function RequestDetailPage() {
           resourceName={req.resourceName}
           chained={req.chainId != null}
           initialDecision={initialDecision}
-          onClose={() => setShowDialog(false)}
+          onClose={() => {
+            setShowDialog(false)
+            // Reviewing a chain stage claims it and Cancel gives it back, so reload.
+            if (req.chainId != null) {
+              setTimeout(() => fetch(`/api/approvals/requests/${requestId}`, { credentials: 'include' })
+                .then(r => (r.ok ? r.json() : null))
+                .then(fresh => { if (fresh) setReq(fresh) })
+                .catch(() => { /* the page keeps what it had */ }), 400)
+            }
+          }}
           onComplete={() => {
             setShowDialog(false)
             navigate('/queue?state=pending')

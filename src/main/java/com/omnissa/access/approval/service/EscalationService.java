@@ -49,6 +49,7 @@ public class EscalationService {
     @Autowired private RuleEngine ruleEngine;
     @Autowired private ApproverDirectoryService approverDirectory;
     @Autowired private HubNotificationService hubNotificationService;
+    @Autowired private ApprovalChainService approvalChainService;
     @Autowired private SseController sseController;
 
     @Value("${app.base-url:}")
@@ -72,7 +73,7 @@ public class EscalationService {
         Date threshold = Date.from(Instant.now().minus(Duration.ofMinutes(after)));
 
         List<CalloutRequest> candidates = approvalsRepository.findByState("pending").stream()
-                .filter(r -> r.getReceivedDate() != null && r.getReceivedDate().before(threshold))
+                .filter(r -> waitingSince(r) != null && waitingSince(r).before(threshold))
                 .filter(r -> r.getEscalationStage() == null || r.getEscalationStage() < 1)
                 // Escalation honours the rule's own appPattern/groupName, using
                 // the same matcher the expiry sweep uses — "no criteria" means
@@ -125,8 +126,14 @@ public class EscalationService {
             return false;
         }
 
-        int pendingMinutes = request.getReceivedDate() == null ? afterMinutes
-                : (int) Duration.between(request.getReceivedDate().toInstant(), Instant.now()).toMinutes();
+        // A chained request may have moved to its next stage during the pass,
+        // and that stage has only just started.
+        Date since = waitingSince(request);
+        int pendingMinutes = since == null ? afterMinutes
+                : (int) Duration.between(since.toInstant(), Instant.now()).toMinutes();
+        if (pendingMinutes < afterMinutes) {
+            return false;
+        }
 
         // Notify FIRST, then save. A crash between the two re-sends a nudge;
         // the reverse order would record a stage that never fired and, because
@@ -163,8 +170,9 @@ public class EscalationService {
      * imply a timer fired when a human pressed a button.
      */
     public EscalationOutcome escalateNow(CalloutRequest request, String actor) {
-        int pendingMinutes = request.getReceivedDate() == null ? 0
-                : (int) Duration.between(request.getReceivedDate().toInstant(), Instant.now()).toMinutes();
+        Date since = waitingSince(request);
+        int pendingMinutes = since == null ? 0
+                : (int) Duration.between(since.toInstant(), Instant.now()).toMinutes();
 
         EscalationOutcome channel = webhookNotifier.notifyEscalated(request, pendingMinutes);
         int notified = notifyApprovers(request, approverDirectory.escalationRecipients(), pendingMinutes);
@@ -188,6 +196,16 @@ public class EscalationService {
         return channel;
     }
 
+    /**
+     * Since when the request has been waiting on whoever has to act now. For a
+     * request on an approval chain that is the start of its current stage, so
+     * each stage gets its own reminder.
+     */
+    private static Date waitingSince(CalloutRequest request) {
+        return request.getChainId() != null && request.getStageStartedAt() != null
+                ? request.getStageStartedAt() : request.getReceivedDate();
+    }
+
     /** Says what actually happened, so the trail never claims a nudge that was not sent. */
     private String escalationNote(AutoRule rule, int pendingMinutes, EscalationOutcome channel, int notified) {
         String reach = switch (channel) {
@@ -204,18 +222,23 @@ public class EscalationService {
 
     /** @return how many approvers Access accepted a notification for */
     private int notifyApprovers(CalloutRequest request, List<GroupMember> recipients, int pendingMinutes) {
-        if (recipients == null || recipients.isEmpty()) {
-            return 0;
-        }
         try {
-            List<String> ids = recipients.stream().map(GroupMember::scimId).filter(java.util.Objects::nonNull).toList();
+            // On a chain, only the current stage's approvers can act.
+            boolean chained = request.getChainId() != null;
+            List<String> ids = chained
+                    ? approvalChainService.stageRecipientsOrAdmins(request, approvalChainService.currentStage(request))
+                    : recipients == null ? List.of()
+                    : recipients.stream().map(GroupMember::scimId).filter(java.util.Objects::nonNull).toList();
             if (ids.isEmpty()) {
                 return 0;
             }
             String title = "Still waiting: " + safe(request.getResourceName());
-            String description = safe(request.getResourceName()) + " has been awaiting a decision for "
+            String description = safe(request.getResourceName()) + " has been awaiting a decision "
+                    + (chained ? "at stage " + (request.getCurrentStage() != null ? request.getCurrentStage() : 1)
+                            + " " : "") + "for "
                     + WebhookNotifier.humanDuration(pendingMinutes)
-                    + " (requested by " + safe(request.getUserId()) + "). Nobody has decided it yet.";
+                    + " (requested by " + safe(request.getUserId()) + "). Nobody has decided it yet."
+                    + (chained ? approvalChainService.deadlineNote(request) : "");
             Map<String, HubNotificationOutcome> outcomes =
                     hubNotificationService.notifyUsers(ids, title, description, deepLink(request));
             return (int) outcomes.values().stream().filter(o -> o == HubNotificationOutcome.SENT).count();
@@ -297,7 +320,7 @@ public class EscalationService {
             }
             Date threshold = Date.from(Instant.now().minus(Duration.ofMinutes(after)));
             overdue += approvalsRepository.findByState("pending").stream()
-                    .filter(r -> r.getReceivedDate() != null && r.getReceivedDate().before(threshold))
+                    .filter(r -> waitingSince(r) != null && waitingSince(r).before(threshold))
                     .filter(r -> r.getEscalationStage() == null || r.getEscalationStage() < 1)
                     .filter(r -> ruleEngine.matchesExpiryRule(rule, r))
                     .count();

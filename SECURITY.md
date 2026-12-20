@@ -80,7 +80,7 @@ matched against the OIDC `group_ids` claim):
 | Role | Permitted |
 |---|---|
 | `ROLE_ADMIN` | Users, auto-approval rule and approval chain writes, tenant config, log bundle, update approvals, request deletion, remote purge — plus everything below |
-| `ROLE_APPROVER` | Decisions: approve, reject, revoke, revoke-and-block, allow re-request, pull. Ownership: claim, assign, release, escalate |
+| `ROLE_APPROVER` | Decisions: approve, reject, revoke, revoke-and-block, allow re-request, pull. Ownership: claim, take over, assign, release, escalate |
 | `ROLE_VIEWER` | Read-only *on screen*: queue, catalog, statistics, rules, audit. No CSV export |
 | `ROLE_AUDITOR` | Audit trail only, including its CSV export — no live queue, no decisions |
 

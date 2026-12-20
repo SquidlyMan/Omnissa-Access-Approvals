@@ -52,6 +52,8 @@ class ApprovalChainServiceTest {
         ReflectionTestUtils.setField(service, "accessGroupService", accessGroupService);
         ReflectionTestUtils.setField(service, "hubNotificationService", hubNotificationService);
         ReflectionTestUtils.setField(service, "appBaseUrl", "https://approvals.example.com");
+        ReflectionTestUtils.setField(service, "approverDirectory", mock(ApproverDirectoryService.class));
+        ReflectionTestUtils.setField(service, "approvalStepService", mock(ApprovalStepService.class));
     }
 
     private static CalloutRequest requestFor(String appName) {

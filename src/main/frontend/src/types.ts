@@ -114,6 +114,7 @@ export type AuditAction =
   | 'chain-matched'
   | 'stage-approved'
   | 'stage-rejected'
+  | 'stage-timed-out'
   // Delegation and escalation (#51)
   | 'request-claimed'
   | 'request-released'
@@ -162,6 +163,15 @@ export interface ApprovalChain {
   name: string
   appPattern: string | null
   groupName: string | null
+  /** Decline the whole request when one stage waits longer than this; null = no limit. */
+  stageTimeoutMinutes: number | null
+}
+
+/** GET /api/chains/{id}/check — whether each stage has anyone who can decide it. */
+export interface StageCheck {
+  stageOrder: number
+  people: number
+  problem: string | null
 }
 
 /**
@@ -175,6 +185,8 @@ export interface ApprovalStage {
   stageOrder: number
   approverType: 'ROLE' | 'GROUP' | 'USER'
   approverValue: string
+  /** The Access group's name, when the stage is stored by the group's id. */
+  approverLabel?: string | null
 }
 
 /** What one approver decided at one stage. A later stage can overrule it. */
@@ -187,6 +199,8 @@ export interface ApprovalStep {
   finalStage: boolean
   /** True when this reversed the previous stage's approve or reject. */
   overruled: boolean
+  /** True when nobody decided in time and the tool declined the request. */
+  timedOut: boolean
   message: string
   ttlMinutes: number | null
   reRequestable: boolean | null
@@ -206,6 +220,10 @@ export interface ChainProgress {
   /** Who claimed or was assigned the current stage. Ends when the stage is decided. */
   assignedOwner: string | null
   assignedAt: string | null
+  /** Whether the signed-in user holds the stage. Only the owner can submit. */
+  heldByCaller: boolean
+  /** When the request is declined if this stage is still waiting; null = no limit. */
+  deadline: string | null
   /** Why this user may not decide the current stage; only filled in when asked for. */
   ineligibleReason: string | null
 }

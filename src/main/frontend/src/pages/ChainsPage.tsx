@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { describeStage } from '../lib/chains'
+import { DEFAULT_STAGE_LIMIT, describeStage, STAGE_LIMITS } from '../lib/chains'
+import { formatDuration } from '../utils/duration'
 import { getCsrfToken } from '../utils/csrf'
 import { useAuth } from '../hooks/useAuth'
 import { canAdminister, FORBIDDEN_MESSAGE } from '../lib/permissions'
-import type { ApprovalChain, ApprovalStage } from '../types'
+import type { ApprovalChain, ApprovalStage, StageCheck } from '../types'
 
 const ROLE_OPTIONS = ['ROLE_ADMIN', 'ROLE_APPROVER', 'ROLE_VIEWER', 'ROLE_AUDITOR']
 
@@ -16,6 +17,7 @@ type ApproverType = 'ROLE' | 'GROUP' | 'USER'
 interface DraftStage {
   approverType: ApproverType
   approverValue: string
+  approverLabel?: string | null
 }
 
 /** Same shape the server persists, so a saved list can be compared to the draft. */
@@ -31,7 +33,7 @@ const TYPE_LABELS: Record<ApproverType, string> = {
 
 const VALUE_LABELS: Record<ApproverType, string> = {
   ROLE: 'Role',
-  GROUP: 'Access group id',
+  GROUP: 'Group name in Omnissa Access',
   USER: 'Username or email',
 }
 
@@ -39,6 +41,29 @@ function describeChain(chain: ApprovalChain): string {
   const app = chain.appPattern && chain.appPattern !== '*' ? `app "${chain.appPattern}"` : 'any app'
   const group = chain.groupName ? ` from group "${chain.groupName}"` : ''
   return `Requires sequential approval for ${app}${group}`
+}
+
+/** How long one stage may wait. Keeps a length set through the API that is not in the list. */
+function LimitSelect({ id, value, onChange, disabled = false }: {
+  id: string
+  value: number | null
+  onChange: (minutes: number | null) => void
+  disabled?: boolean
+}) {
+  return (
+    <select
+      id={id}
+      value={value ?? ''}
+      disabled={disabled}
+      onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))}
+      className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa disabled:opacity-60"
+    >
+      {STAGE_LIMITS.map(l => <option key={l.label} value={l.minutes ?? ''}>{l.label}</option>)}
+      {value != null && !STAGE_LIMITS.some(l => l.minutes === value) && (
+        <option value={value}>{formatDuration(value)}</option>
+      )}
+    </select>
+  )
 }
 
 export default function ChainsPage() {
@@ -64,6 +89,9 @@ export default function ChainsPage() {
   const [name, setName] = useState('')
   const [appPattern, setAppPattern] = useState('')
   const [groupName, setGroupName] = useState('')
+  const [stageLimit, setStageLimit] = useState<number | null>(DEFAULT_STAGE_LIMIT)
+  // Live result per stage for the open chain; null while loading or unknown.
+  const [checks, setChecks] = useState<StageCheck[] | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -95,6 +123,32 @@ export default function ChainsPage() {
     }
   }
 
+  async function changeLimit(chain: ApprovalChain, minutes: number | null) {
+    try {
+      const res = await fetch(`/api/chains/${chain.id}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+        body: JSON.stringify({ ...chain, stageTimeoutMinutes: minutes }),
+      })
+      if (res.status === 403) { setError(FORBIDDEN_MESSAGE); return }
+      if (!res.ok) throw new Error(`Server error ${res.status}`)
+      load()
+    } catch {
+      setError('Failed to change the time limit.')
+    }
+  }
+
+  /** Ask who can decide each saved stage right now. Only admins can fix what it finds. */
+  const checkStages = useCallback((chainId: number) => {
+    setChecks(null)
+    if (!editable) return
+    fetch(`/api/chains/${chainId}/check`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(setChecks)
+      .catch(() => setChecks(null))
+  }, [editable])
+
   async function deleteChain(chain: ApprovalChain) {
     try {
       const res = await fetch(`/api/chains/${chain.id}`, {
@@ -125,6 +179,7 @@ export default function ChainsPage() {
           name: name.trim(),
           appPattern: appPattern.trim() || null,
           groupName: groupName.trim() || null,
+          stageTimeoutMinutes: stageLimit,
         }),
       })
       if (!res.ok) {
@@ -138,6 +193,7 @@ export default function ChainsPage() {
       setName('')
       setAppPattern('')
       setGroupName('')
+      setStageLimit(DEFAULT_STAGE_LIMIT)
       load()
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Request failed')
@@ -163,9 +219,10 @@ export default function ChainsPage() {
       const data: ApprovalStage[] = await res.json()
       const loaded: DraftStage[] = data
         .sort((a, b) => a.stageOrder - b.stageOrder)
-        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue }))
+        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue, approverLabel: s.approverLabel }))
       setDraftStages(loaded)
       setSavedStages(serializeStages(loaded))
+      checkStages(chain.id)
     } catch {
       setStagesError('Failed to load stages.')
       setDraftStages([])
@@ -229,10 +286,11 @@ export default function ChainsPage() {
       const stored: ApprovalStage[] = await res.json()
       const confirmed: DraftStage[] = stored
         .sort((a, b) => a.stageOrder - b.stageOrder)
-        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue }))
+        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue, approverLabel: s.approverLabel }))
       setDraftStages(confirmed)
       setSavedStages(serializeStages(confirmed))
       setStagesSaved(true)
+      checkStages(chainId)
     } catch (err: unknown) {
       setStagesError(err instanceof Error ? err.message : 'Failed to save stages.')
     } finally {
@@ -251,7 +309,8 @@ export default function ChainsPage() {
       <p className="text-xs text-gray-400 mb-6 max-w-3xl">
         Rejecting at an earlier stage does not end the request; it goes to the next approver.
         Every approver in a chain must write a message, which is sent to the requester as each
-        stage is decided. A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
+        stage is decided. Each stage has one owner at a time, and only the owner submits its decision.
+        One person cannot decide two stages of the same request, except an admin. A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
         require sequential human judgment. Each stage requires anyone holding a role, anyone in a
         specific Access group, or one named person; a stage nobody can satisfy makes the chain
         unusable, so a chain with no stages is never matched.
@@ -334,7 +393,8 @@ export default function ChainsPage() {
                         ) : (
                           <ol className="py-3 space-y-2">
                             {draftStages.map((stage, i) => (
-                              <li key={i} className="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-3 py-2">
+                              <li key={i} className="bg-white rounded-lg border border-gray-200 px-3 py-2">
+                              <div className="flex items-center gap-3">
                                 <span className="text-xs font-medium text-gray-400 w-14 shrink-0">Stage {i + 1}</span>
                                 <span className="flex-1 text-sm text-gray-700">{describeStage(stage)}</span>
                                 {i === draftStages.length - 1 && (
@@ -371,10 +431,36 @@ export default function ChainsPage() {
                                     </button>
                                   </div>
                                 )}
+                              </div>
+                              {/* Only for saved stages: a check describes what the server has. */}
+                              {!dirty && checks && (check => check && (
+                                check.problem
+                                  ? <p className="mt-1 text-xs text-amber-700">⚠ {check.problem}</p>
+                                  : <p className="mt-1 text-xs text-gray-400">
+                                      {check.people === 0 ? 'Admins can decide this stage'
+                                        : `${check.people} ${check.people === 1 ? 'person' : 'people'} can decide this stage, and any admin`}
+                                    </p>
+                              ))(checks.find(c => c.stageOrder === i + 1))}
                               </li>
                             ))}
                           </ol>
                         )}
+
+                        <div className="py-3 border-t border-gray-200">
+                          <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor={`limit-${chain.id}`}>
+                            Decline the request if a stage waits longer than
+                          </label>
+                          <LimitSelect
+                            id={`limit-${chain.id}`}
+                            value={chain.stageTimeoutMinutes}
+                            disabled={!editable}
+                            onChange={m => changeLimit(chain, m)}
+                          />
+                          <p className="mt-1 text-xs text-gray-400">
+                            Each stage gets the full time, claimed or not. A change applies at once, so requests that have
+                            already waited longer are declined within minutes.
+                          </p>
+                        </div>
 
                         {editable && (
                           <>
@@ -413,7 +499,7 @@ export default function ChainsPage() {
                                     value={newStageValue}
                                     onChange={e => setNewStageValue(e.target.value)}
                                     placeholder={newStageType === 'GROUP'
-                                      ? 'Read the id from /api/auth/claims after signing in'
+                                      ? 'The exact name of a group in Omnissa Access, e.g. Office Managers'
                                       : 'Their username or email, as they sign in'}
                                     className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                                   />
@@ -465,9 +551,11 @@ export default function ChainsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 max-w-2xl">
           <h2 className="font-semibold text-gray-800 mb-4">Add Chain</h2>
           <form onSubmit={addChain} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Chain name <span className="font-normal text-gray-400">(a label for admins)</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -491,20 +579,28 @@ export default function ChainsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Group name <span className="font-normal text-gray-400">(optional)</span>
+                  Requester's Access group <span className="font-normal text-gray-400">(optional)</span>
                 </label>
                 <input
                   type="text"
                   value={groupName}
                   onChange={e => setGroupName(e.target.value)}
+                  placeholder="Exact name in Omnissa Access"
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                 />
               </div>
             </div>
             <p className="text-xs text-gray-400">
-              At least one of app name pattern / group is required — a chain with neither matches
-              nothing, the same as an empty Auto-Approval Rule.
+              Fill in the app name pattern, the group, or both. The group is the one the requester belongs to in
+              Omnissa Access, not a group of approvers. Approvers are set per stage after you add the chain. A chain
+              with neither matches nothing, the same as an empty Auto-Approval Rule.
             </p>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="new-chain-limit">
+                Decline the request if a stage waits longer than
+              </label>
+              <LimitSelect id="new-chain-limit" value={stageLimit} onChange={setStageLimit} />
+            </div>
 
             {formError && <p className="text-red-600 text-sm">{formError}</p>}
 

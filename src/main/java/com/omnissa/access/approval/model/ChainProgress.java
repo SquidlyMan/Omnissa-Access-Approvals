@@ -16,11 +16,13 @@ import java.util.List;
  * @param steps            decisions made so far, oldest first
  * @param assignedOwner    who claimed or was assigned the current stage; null when nobody
  * @param assignedAt       when they did
+ * @param heldByCaller     whether that is the person asking
+ * @param deadline         when the request is declined if this stage is still waiting; null = no limit
  * @param ineligibleReason why the caller may not decide the current stage; null
  *                         when they may, or when it was not asked for
  */
 public record ChainProgress(@Nullable String chainName, int currentStage, int stageCount,
                             List<ApprovalStage> stages, List<ApprovalStep> steps,
-                            @Nullable String assignedOwner, @Nullable Date assignedAt,
-                            @Nullable String ineligibleReason) {
+                            @Nullable String assignedOwner, @Nullable Date assignedAt, boolean heldByCaller,
+                            @Nullable Date deadline, @Nullable String ineligibleReason) {
 }

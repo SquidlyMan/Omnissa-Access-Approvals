@@ -60,6 +60,9 @@ public class ApprovalStep {
     /** True when this reversed the previous stage's approve or reject. */
     private boolean overruled;
 
+    /** True when nobody decided in time and the tool declined the whole request. */
+    private boolean timedOut;
+
     @Column(length = MAX_MESSAGE_LENGTH)
     private String message;
 
@@ -112,6 +115,9 @@ public class ApprovalStep {
     public boolean isOverruled() { return overruled; }
     public void setOverruled(boolean overruled) { this.overruled = overruled; }
 
+    public boolean isTimedOut() { return timedOut; }
+    public void setTimedOut(boolean timedOut) { this.timedOut = timedOut; }
+
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
 
@@ -139,7 +145,7 @@ public class ApprovalStep {
             if (ttlMinutes == null) {
                 return "permanent access";
             }
-            return "access for " + ttlMinutes + " min, "
+            return "access for " + com.omnissa.access.approval.util.WebhookNotifier.humanDuration(ttlMinutes) + ", "
                     + (Boolean.FALSE.equals(reRequestable) ? "one time only" : "may request again after");
         }
         return Boolean.FALSE.equals(reRequestable)

@@ -1,6 +1,6 @@
 ---
 title: "Access Approval Tool for Omnissa"
-subtitle: "Release Notes — v1.25.3 and complete version history"
+subtitle: "Release Notes — v1.26.0 and complete version history"
 author: "Dean Flaming (SquidlyMan)"
 date: "MIT License"
 ---
@@ -60,6 +60,7 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 
 | Version | Theme | First shipped in |
 |---|---|---|
+| **1.26.0** | Approval chains reworked: each approver sees and can overrule the last, the final approver decides, every approver writes to the requester, one owner per stage, a time limit per stage, Access groups by name | `v1.26.0` |
 | **1.25.3** | Security and fixes: Tomcat 11.0.30 and Spring Boot 4.2.1; a Dashboard upgrade survives a `git reset` on a ZimaCube; a wrong password says so; springdoc 3.3.0, React Router 7.18.8 | `v1.25.3` |
 | **1.25.2** | Security and fixes: the callout check counts a tenant saved in the application (⚠ upgrade note); `restore.sh` and `backup.sh --quiesce` stop the real container; Teams gets the expiry card; the bundled Compose files pass all of `.env` | `v1.25.2` |
 | **1.25.1** | Maintenance: swagger-ui 5.36.0 for the API reference page; Maven 3.10.2 for the build; no change in behaviour | `v1.25.1` |
@@ -113,10 +114,50 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 | **1.1.0** | Decision webhooks, named attribution | `v1.5.6` |
 | **1.0.0** | Initial public release | `v1.0.0` |
 
-Published images are tagged with the bare version, such as `1.25.3`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
+Published images are tagged with the bare version, such as `1.26.0`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
 
 For everything added since v1.2 grouped by capability rather than by release,
 see the companion **Feature Summary** document.
+
+---
+
+# What's New in Access Approval Tool v1.26.0
+
+Approval chains, reworked. A request that matches no chain is decided as before.
+The suite is 557 tests.
+
+> **⚠ Upgrade note — if you use approval chains.** A rejection before the last
+> stage no longer ends a request; it goes to the next approver. Every chain
+> approver has to write a message. Open the **Chains** page after upgrading: it
+> shows whether each stage has someone who can decide it, and it is where you
+> set a time limit, because existing chains have none. Requests already on a
+> chain keep their place. A script that posts chain decisions to
+> `POST /api/approvals/response` now needs a `message`.
+
+![](assets/chain-review.png){width="3.6in"}
+
+- **Each approver overrules the one before, and the final approver decides.**
+  The review dialog shows every earlier choice, with the access duration, whether
+  the user may request again, and the message. It starts from those settings, and
+  any of them can be changed. Only the last stage's choice reaches Omnissa Access.
+- **Every approver in a chain writes to the requester.** The message is
+  required, up to 255 characters. It goes out as each stage is decided, by e-mail
+  and Hub Notification, marked as not final and without naming the approver.
+- **One owner per stage.** Opening the review claims the stage, and only the
+  owner can submit. Anyone who may decide it can take it over, so an absent owner
+  never blocks a request.
+- **One person, one stage.** Nobody but an admin can decide two stages of the
+  same request.
+- **A time limit for each stage.** When a stage waits longer, the whole request
+  is declined. The requester is told why and may request again. The reason is on
+  the request page and in the audit trail. New chains start at 3 days.
+- **Reminders per stage**, sent to that stage's approvers.
+- **Access groups by name.** A stage accepts a group's exact name as well as its
+  ID and checks it when you save. Until now a name was accepted without an error
+  and then matched nobody, so only admins could decide the stage.
+- **Fixed:** settings chosen before the last stage were lost, so 5 minutes at
+  stage 1 became permanent at the end unless the final approver changed it. A
+  claim on stage 1 also carried over to the later stages.
 
 ---
 
@@ -2056,15 +2097,14 @@ Not applicable — initial release.
 
 # Current Known Limitations
 
-These apply to v1.25.3 and are design boundaries rather than defects.
+These apply to v1.26.0 and are design boundaries rather than defects.
 
 - **Single tenant** — one Omnissa Access tenant per deployment.
 - **Embedded file database** — right for proof-of-concept scale; no clustering
   and no external-database option.
 - **Not a full ITSM system** — multi-stage approval chains shipped in 1.20.0
-  and ownership/escalation in 1.21.0, but escalation is a single stage on the
-  expiry rule: no second stage, no email escalation, and no per-stage SLA
-  inside a chain.
+  and ownership/escalation in 1.21.0. A chain stage has its own reminder and time
+  limit since 1.26.0, but there is no second reminder and no email escalation.
 - **Slack and Teams are notification channels, not decision surfaces.** Every
   decision is made in the tool's own interface after sign-in. This is
   deliberate: it is what keeps authority in one place.

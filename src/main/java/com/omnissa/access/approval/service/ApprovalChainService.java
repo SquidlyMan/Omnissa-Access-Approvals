@@ -7,11 +7,13 @@ import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.ChainProgress;
 import com.omnissa.access.approval.model.GroupMember;
 import com.omnissa.access.approval.model.HubNotificationOutcome;
+import com.omnissa.access.approval.model.StageCheck;
 import com.omnissa.access.approval.model.security.AuthorityName;
 import com.omnissa.access.approval.repository.ApprovalChainRepository;
 import com.omnissa.access.approval.repository.ApprovalStageRepository;
 import com.omnissa.access.approval.security.GroupRoleMapper;
 import com.omnissa.access.approval.util.RuleEngine;
+import com.omnissa.access.approval.util.WebhookNotifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +49,8 @@ public class ApprovalChainService {
     @Autowired private RuleEngine ruleEngine;
     @Autowired private AccessGroupService accessGroupService;
     @Autowired private HubNotificationService hubNotificationService;
+    @Autowired private ApproverDirectoryService approverDirectory;
+    @Autowired private ApprovalStepService approvalStepService;
 
     /** Same config GroupRoleMapper/SecurityConfig already read — reused to resolve a ROLE stage's notify targets. */
     @Value("${omnissa.rbac.role-map:}")
@@ -89,8 +96,9 @@ public class ApprovalChainService {
      *
      * <p>{@code ROLE_ADMIN} always passes — the same break-glass precedent
      * as everywhere else in this project (an admin must always be able to
-     * unstick a stuck workflow). Every other case is evaluated per {@link
-     * ApprovalStage#getApproverType()}.
+     * unstick a stuck workflow). Anyone else who decided an earlier stage of
+     * this request is refused, so a chain really has that many people in it.
+     * Every other case is evaluated per {@link ApprovalStage#getApproverType()}.
      */
     public String ineligibilityReason(CalloutRequest request, Authentication authentication) {
         if (request.getChainId() == null) {
@@ -101,6 +109,13 @@ public class ApprovalChainService {
         }
         if (hasAuthority(authentication, "ROLE_ADMIN")) {
             return null;
+        }
+
+        for (ApprovalStep step : approvalStepService.stepsFor(request.getRequestId())) {
+            if (matchesNamedUser(authentication, step.getDecidedBy())) {
+                return "You decided stage " + step.getStageNumber() + " of this request, so someone else has to "
+                        + "decide this stage. An admin can always decide it.";
+            }
         }
 
         List<ApprovalStage> stages = stagesFor(request.getChainId());
@@ -198,9 +213,9 @@ public class ApprovalChainService {
     }
 
     private static boolean matchesIdentity(GroupMember member, String identity) {
-        return identity.equalsIgnoreCase(member.email())
+        return identity != null && (identity.equalsIgnoreCase(member.email())
                 || identity.equalsIgnoreCase(member.userName())
-                || identity.equalsIgnoreCase(member.userPrincipalName());
+                || identity.equalsIgnoreCase(member.userPrincipalName()));
     }
 
     /**
@@ -208,7 +223,8 @@ public class ApprovalChainService {
      *
      * @param ineligibleReason passed through; see {@link #ineligibilityReason}
      */
-    public ChainProgress progress(CalloutRequest request, List<ApprovalStep> steps, String ineligibleReason) {
+    public ChainProgress progress(CalloutRequest request, List<ApprovalStep> steps, Authentication caller,
+                                  String ineligibleReason) {
         List<ApprovalStage> stages = stagesFor(request.getChainId());
         // The last recorded name covers a chain deleted while its request lives on.
         String name = chainName(request.getChainId());
@@ -217,7 +233,159 @@ public class ApprovalChainService {
         }
         int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
         return new ChainProgress(name, current, stages.size(), stages, steps,
-                request.getAssignedOwner(), request.getAssignedAt(), ineligibleReason);
+                request.getAssignedOwner(), request.getAssignedAt(),
+                matchesNamedUser(caller, request.getAssignedOwner()), deadline(request), ineligibleReason);
+    }
+
+    /** When the request is declined unless the current stage is decided first; null = no time limit. */
+    public Date deadline(CalloutRequest request) {
+        if (request.getChainId() == null || request.getStageStartedAt() == null
+                || !"pending".equalsIgnoreCase(request.getState())) {
+            return null;
+        }
+        Integer limit = chainRepository.findById(request.getChainId())
+                .map(ApprovalChain::getStageTimeoutMinutes).orElse(null);
+        return limit == null || limit <= 0 ? null
+                : Date.from(request.getStageStartedAt().toInstant().plus(Duration.ofMinutes(limit)));
+    }
+
+    /**
+     * Null if the caller may submit the current stage's decision as far as
+     * ownership goes, otherwise who holds it. Only the owner submits, and
+     * nobody can be locked out by that: whoever may decide the stage can take
+     * it over, and an unclaimed stage belongs to whoever submits first.
+     */
+    public String ownershipProblem(CalloutRequest request, Authentication caller) {
+        String owner = request.getAssignedOwner();
+        if (request.getChainId() == null || owner == null || owner.isBlank() || matchesNamedUser(caller, owner)) {
+            return null;
+        }
+        return "This stage is held by " + owner + ". Take it over first if you want to decide it.";
+    }
+
+    /** Whether the caller holds the request. */
+    public boolean isHeldBy(CalloutRequest request, Authentication caller) {
+        return matchesNamedUser(caller, request.getAssignedOwner());
+    }
+
+    /** The stage awaiting a decision, or null when the chain no longer has it. */
+    public ApprovalStage currentStage(CalloutRequest request) {
+        if (request.getChainId() == null) {
+            return null;
+        }
+        int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
+        return stagesFor(request.getChainId()).stream()
+                .filter(s -> s.getStageOrder() == current).findFirst().orElse(null);
+    }
+
+    /**
+     * Who can be given the current stage: approvers who meet it and did not
+     * decide an earlier one, and every administrator. Read live from Access,
+     * like the rest of the approver list.
+     */
+    public List<GroupMember> peopleForCurrentStage(CalloutRequest request) {
+        List<GroupMember> admins = approverDirectory.membersHolding(AuthorityName.ROLE_ADMIN);
+        Map<String, GroupMember> people = new LinkedHashMap<>();
+        ApprovalStage stage = currentStage(request);
+        if (stage != null) {
+            List<ApprovalStep> earlier = approvalStepService.stepsFor(request.getRequestId());
+            deciders(stage, admins).stream()
+                    .filter(m -> earlier.stream().noneMatch(s -> matchesIdentity(m, s.getDecidedBy())))
+                    .forEach(m -> people.put(m.scimId(), m));
+        }
+        admins.forEach(m -> people.putIfAbsent(m.scimId(), m));
+        return List.copyOf(people.values());
+    }
+
+    /** Whether {@code assignee} can be given the current stage. A local account can, when the stage names it. */
+    public boolean canBeAssigned(CalloutRequest request, String assignee) {
+        ApprovalStage stage = currentStage(request);
+        if (stage != null && "USER".equalsIgnoreCase(stage.getApproverType())
+                && assignee.trim().equalsIgnoreCase(stage.getApproverValue().trim())) {
+            return true;
+        }
+        return peopleForCurrentStage(request).stream().anyMatch(m -> matchesIdentity(m, assignee.trim()));
+    }
+
+    /** People who meet a stage and hold Approver or Admin, which deciding always needs. */
+    private List<GroupMember> deciders(ApprovalStage stage, List<GroupMember> admins) {
+        Map<String, GroupMember> pool = new LinkedHashMap<>();
+        approverDirectory.membersHolding(AuthorityName.ROLE_APPROVER).forEach(m -> pool.putIfAbsent(m.scimId(), m));
+        admins.forEach(m -> pool.putIfAbsent(m.scimId(), m));
+        if ("USER".equalsIgnoreCase(stage.getApproverType())) {
+            return pool.values().stream().filter(m -> matchesIdentity(m, stage.getApproverValue())).toList();
+        }
+        Set<String> stageIds = new LinkedHashSet<>();
+        resolveStageMembers(stage).forEach(m -> stageIds.add(m.scimId()));
+        return pool.values().stream().filter(m -> stageIds.contains(m.scimId())).toList();
+    }
+
+    /**
+     * Look every stage of a chain up in Access and say which ones cannot work.
+     * A stage nobody can meet looks fine on the Chains page, and its requests
+     * then wait for an administrator who was never told.
+     */
+    public List<StageCheck> checkStages(Long chainId) {
+        List<GroupMember> admins = approverDirectory.membersHolding(AuthorityName.ROLE_ADMIN);
+        Set<String> adminIds = new LinkedHashSet<>();
+        admins.forEach(m -> adminIds.add(m.scimId()));
+        return stagesFor(chainId).stream().map(stage -> {
+            List<GroupMember> deciders = deciders(stage, admins);
+            int people = (int) deciders.stream().filter(m -> !adminIds.contains(m.scimId())).count();
+            return new StageCheck(stage.getStageOrder(), people, deciders.isEmpty() ? stageProblem(stage) : null);
+        }).toList();
+    }
+
+    private String stageProblem(ApprovalStage stage) {
+        String onlyAdmins = " Only admins can decide this stage.";
+        if ("ROLE".equalsIgnoreCase(stage.getApproverType())) {
+            return "Nobody was found with " + stage.getApproverValue() + " who can also decide requests. Check "
+                    + "that an Access group is mapped to the role in OMNISSA_ROLE_MAP and has members." + onlyAdmins;
+        }
+        if ("USER".equalsIgnoreCase(stage.getApproverType())) {
+            return stage.getApproverValue() + " was not found among the people mapped to Approver or Admin in "
+                    + "Omnissa Access. A local account with that name can still decide, but gets no notification.";
+        }
+        String group = stage.getApproverLabel() != null ? stage.getApproverLabel() : stage.getApproverValue();
+        return switch (accessGroupService.lookup(stage.getApproverValue()).status()) {
+            case NOT_FOUND -> "Omnissa Access has no group called \"" + group + "\"." + onlyAdmins;
+            case AMBIGUOUS -> "Omnissa Access has more than one group called \"" + group + "\". Use the group's ID."
+                    + onlyAdmins;
+            case UNREACHABLE -> "Omnissa Access could not be reached to check the group \"" + group + "\".";
+            case FOUND -> accessGroupService.resolveMembers(stage.getApproverValue()).isEmpty()
+                    ? "The group \"" + group + "\" has no members in Omnissa Access." + onlyAdmins
+                    : "Nobody in the group \"" + group + "\" is an Approver or Admin in this tool, which deciding "
+                            + "always needs." + onlyAdmins;
+        };
+    }
+
+    /**
+     * SCIM ids to tell about a stage, without anyone who decided an earlier
+     * stage of this request, because they may not decide this one. When nobody
+     * is left, the administrators are told instead: only they can decide it.
+     */
+    public List<String> stageRecipientsOrAdmins(CalloutRequest request, ApprovalStage stage) {
+        List<String> recipients = stageRecipients(request, stage);
+        return !recipients.isEmpty() ? recipients
+                : approverDirectory.membersHolding(AuthorityName.ROLE_ADMIN).stream().map(GroupMember::scimId).toList();
+    }
+
+    private List<String> stageRecipients(CalloutRequest request, ApprovalStage stage) {
+        if (stage == null) {
+            return List.of();
+        }
+        List<ApprovalStep> earlier = approvalStepService.stepsFor(request.getRequestId());
+        List<GroupMember> members = resolveStageMembers(stage);
+        if (earlier.isEmpty()) {
+            return members.stream().map(GroupMember::scimId).toList();
+        }
+        // An administrator may decide any stage, so having decided one changes nothing.
+        Set<String> adminIds = new LinkedHashSet<>();
+        approverDirectory.membersHolding(AuthorityName.ROLE_ADMIN).forEach(m -> adminIds.add(m.scimId()));
+        return members.stream()
+                .filter(m -> adminIds.contains(m.scimId())
+                        || earlier.stream().noneMatch(s -> matchesIdentity(m, s.getDecidedBy())))
+                .map(GroupMember::scimId).toList();
     }
 
     /** The chain's name, or null when it has been deleted. */
@@ -250,12 +418,16 @@ public class ApprovalChainService {
                         request.getRequestId(), chainId);
                 return;
             }
-            List<String> recipients = resolveStageRecipients(stage);
-            if (recipients.isEmpty()) {
+            List<String> recipients = stageRecipients(request, stage);
+            boolean adminsInstead = recipients.isEmpty();
+            if (adminsInstead) {
+                recipients = stageRecipientsOrAdmins(request, stage);
                 logger.warn("Stage {} of chain #{} ('{}') has no resolvable recipients for requestId={} — "
-                                + "nobody will be Hub-notified (approverType={}, approverValue={})",
+                                + "telling the administrators instead (approverType={}, approverValue={})",
                         stage.getStageOrder(), chain.getId(), chain.getName(), request.getRequestId(),
                         stage.getApproverType(), stage.getApproverValue());
+            }
+            if (recipients.isEmpty()) {
                 return;
             }
 
@@ -265,7 +437,10 @@ public class ApprovalChainService {
                     + " (requested by " + safe(request.getUserId()) + ")."
                     + (previous == null ? "" : " Stage " + previous.getStageNumber() + " "
                             + (previous.isApproved() ? "approved" : "rejected") + " it: "
-                            + previous.describeSettings() + ". You can change this.");
+                            + previous.describeSettings() + ". You can change this.")
+                    + (adminsInstead ? " Nobody was found for this stage (" + stage.describe()
+                            + "), so it needs an admin." : "")
+                    + deadlineNote(request);
             String deepLink = (appBaseUrl != null && !appBaseUrl.isBlank())
                     ? (appBaseUrl.endsWith("/") ? appBaseUrl.substring(0, appBaseUrl.length() - 1) : appBaseUrl)
                             + "/requests/" + request.getRequestId()
@@ -289,11 +464,9 @@ public class ApprovalChainService {
      * members merged — reuses the existing role-map config rather than
      * requiring a second place to name who holds a role.
      */
-    private List<String> resolveStageRecipients(ApprovalStage stage) {
+    private List<GroupMember> resolveStageMembers(ApprovalStage stage) {
         if ("GROUP".equalsIgnoreCase(stage.getApproverType())) {
-            return accessGroupService.resolveMembers(stage.getApproverValue()).stream()
-                    .map(GroupMember::scimId)
-                    .toList();
+            return accessGroupService.resolveMembers(stage.getApproverValue());
         }
         if ("USER".equalsIgnoreCase(stage.getApproverType())) {
             // One named person. Their SCIM id is found by looking them up
@@ -303,8 +476,6 @@ public class ApprovalChainService {
             String wanted = stage.getApproverValue();
             return approverDirectoryMembers().stream()
                     .filter(m -> matchesIdentity(m, wanted))
-                    .map(GroupMember::scimId)
-                    .filter(java.util.Objects::nonNull)
                     .toList();
         }
         if ("ROLE".equalsIgnoreCase(stage.getApproverType())) {
@@ -315,13 +486,13 @@ public class ApprovalChainService {
                 return List.of();
             }
             Map<String, AuthorityName> parsedRoleMap = GroupRoleMapper.parse(roleMap);
-            Set<String> scimIds = new LinkedHashSet<>();
+            Map<String, GroupMember> members = new LinkedHashMap<>();
             parsedRoleMap.forEach((groupId, role) -> {
                 if (role == target) {
-                    accessGroupService.resolveMembers(groupId).forEach(m -> scimIds.add(m.scimId()));
+                    accessGroupService.resolveMembers(groupId).forEach(m -> members.putIfAbsent(m.scimId(), m));
                 }
             });
-            return List.copyOf(scimIds);
+            return List.copyOf(members.values());
         }
         return List.of();
     }
@@ -338,6 +509,15 @@ public class ApprovalChainService {
                     }
                 }));
         return all;
+    }
+
+    /** For notices to approvers: what happens if the stage keeps waiting. Empty when there is no limit. */
+    public String deadlineNote(CalloutRequest request) {
+        Integer limit = chainRepository.findById(request.getChainId())
+                .map(ApprovalChain::getStageTimeoutMinutes).orElse(null);
+        return limit == null || limit <= 0 ? ""
+                : " The request is declined automatically if nobody decides this stage within "
+                        + WebhookNotifier.humanDuration(limit) + ".";
     }
 
     private static String safe(String value) {

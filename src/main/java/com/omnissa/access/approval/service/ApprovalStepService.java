@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 
 /** Stores what each approver in a chain decided. */
@@ -40,14 +41,24 @@ public class ApprovalStepService {
     @Transactional
     public boolean recordAndAdvance(CalloutRequest request, ApprovalStep step) {
         int current = step.getStageNumber();
-        if (approvalsRepository.advanceStage(request.getId(), current, current + 1) == 0) {
+        Date now = new Date();
+        if (approvalsRepository.advanceStage(request.getId(), current, current + 1,
+                request.getAssignedOwner(), now) == 0) {
             return false;
         }
         stepRepository.save(step);
         request.setCurrentStage(current + 1);
         request.setAssignedOwner(null);
         request.setAssignedAt(null);
+        request.setStageStartedAt(now);
+        request.setEscalationStage(null);
+        request.setEscalatedAt(null);
         return true;
+    }
+
+    /** Whether the last stage may still be decided by whoever was seen holding it. */
+    public boolean stillAtStage(CalloutRequest request, int stage) {
+        return approvalsRepository.countAtStage(request.getId(), stage, request.getAssignedOwner()) > 0;
     }
 
     /**

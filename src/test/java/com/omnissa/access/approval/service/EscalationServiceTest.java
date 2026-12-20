@@ -54,6 +54,7 @@ class EscalationServiceTest {
         ReflectionTestUtils.setField(service, "ruleEngine", new RuleEngine());
         ReflectionTestUtils.setField(service, "approverDirectory", approverDirectory);
         ReflectionTestUtils.setField(service, "hubNotificationService", hubNotificationService);
+        ReflectionTestUtils.setField(service, "approvalChainService", mock(ApprovalChainService.class));
         ReflectionTestUtils.setField(service, "sseController", mock(SseController.class));
         ReflectionTestUtils.setField(service, "appBaseUrl", "https://approvals.example.com");
     }

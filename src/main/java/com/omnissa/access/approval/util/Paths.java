@@ -20,7 +20,8 @@ public class Paths {
     public static final String SCIM_USER  = SCIM_USERS + "/{scim-id}";
 
     // SCIM group directory — group-member resolution (#51/#53 recipient lookup).
-    public static final String SCIM_GROUP = ROOT_PATH + "/scim/Groups/{group-id}";
+    public static final String SCIM_GROUPS = ROOT_PATH + "/scim/Groups";
+    public static final String SCIM_GROUP = SCIM_GROUPS + "/{group-id}";
 
     // Hub Notifications Service — an additional (notify-only) delivery channel
     // for #51/#53. Root is NOT under ROOT_PATH: it's a sibling product surface

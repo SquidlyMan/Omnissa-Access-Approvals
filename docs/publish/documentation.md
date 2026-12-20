@@ -2,7 +2,7 @@
 title: "Access Approval Tool for Omnissa"
 subtitle: "Complete Documentation — Features, Deployment, Configuration, and Proof-of-Concept Walkthrough"
 author: "Dean Flaming (SquidlyMan)"
-date: "Version 1.25.3 • MIT License"
+date: "Version 1.26.0 • MIT License"
 ---
 
 ![](assets/logo.png){.logo width="0.52in"}
@@ -289,16 +289,22 @@ approver deciding it outright.
   specifically to require sequential human judgment, so an auto-rule is never
   allowed to auto-decide it on arrival.
 - Each stage requires **anyone holding a role** (Admin, Approver, Viewer or
-  Auditor), **anyone in a specific Access group** (the same group-id format
-  used by `OMNISSA_ROLE_MAP`), or **one named person** — matched against the
+  Auditor), **anyone in a specific Access group** (its exact name in Omnissa
+  Access, or its ID), or **one named person** — matched against the
   acting session's own identity, which unlike a group stage also works for
   local accounts. A named-person stage is the narrowest, and so the only one
   that becomes undecidable when that person leaves; the administrator override
   is what keeps that from being a dead end.
 - The request stays pending until the last stage is decided. The request page
-  lists every stage, and the queue marks the request **Chain · stage N**. A
-  claim or an assignment covers the current stage only and ends when it is
-  decided.
+  lists every stage, and the queue marks the request **Chain · stage N**.
+- **Each stage has one owner, and only the owner can submit.** Opening the
+  review claims the stage and Cancel gives it back. Anyone who may decide the
+  stage can take it over, so an absent owner never blocks a request.
+- **One person cannot decide two stages** of the same request, except an admin.
+- **A stage that waits too long declines the whole request**, if the chain has a
+  time limit. New chains start at 3 days. The requester is told why and may
+  request again, and the reason is kept on the request page and in the audit
+  trail.
 - Administrators may always decide any stage of any chain — the same
   break-glass precedent used elsewhere in the tool, so a chain whose stage
   requirement can no longer be satisfied (e.g. a deleted Access group) is never
@@ -309,20 +315,29 @@ approver deciding it outright.
   advance — informational only; every decision still happens by signing in to
   the tool, never from a notification action button.
 
-**Not yet supported:** a per-stage timeout or escalation independent of the
-whole-request expiry rule.
+If an expiry rule has an escalation interval, each stage gets its own reminder,
+sent to that stage's approvers. For administrators, the Chains page shows how
+many people can decide each stage and warns when nobody can.
 
 Every chain decision appears in the audit trail — `chain-matched` when a
 request is routed into a chain, `stage-approved` or `stage-rejected` for each
-stage before the last with its settings and message, and the final stage's
+stage before the last with its settings and message, `stage-timed-out` when a
+stage ran out of time, and the final stage's
 decision recorded like any other approval or rejection.
 
 ![](assets/approval-chains.png)
 
 *Figure 13 — the Chains page. A chain is named and scoped by application-name
 pattern and/or Access group; its stages are then added in order, each requiring
-a role, an Access group, or one named person. At least one match criterion is
-required, because a chain with neither would match nothing.*
+a role, an Access group, or one named person. Each saved stage shows how many
+people can decide it, the last one is marked as the final decision, and the time
+limit declines a request that waits too long at one stage. At least one match
+criterion is required, because a chain with neither would match nothing.*
+
+![](assets/chain-review.png){width="3.6in"}
+
+*What the final approver sees: every earlier choice with its settings and
+message, who holds the stage, and when the request is declined.*
 
 ![](assets/chains-unsaved.png)
 
@@ -1136,9 +1151,8 @@ A complete demonstration takes roughly thirty minutes on a fresh tenant.
 - **H2 file database:** perfect for POC scale; no clustering or external-database
   option.
 - **Not a full ITSM system:** multi-stage approval chains (§2.7) and
-  ownership/escalation (§2.8) exist, but escalation is a single stage on the
-  expiry rule — there is no per-stage SLA inside a chain, and no email
-  escalation.
+  ownership/escalation (§2.8) exist. A chain stage has its own reminder and time
+  limit, but there is no second reminder and no email escalation.
 - **Slack and Teams are notification channels, not decision surfaces** — every
   decision is made in the tool's own UI after sign-in.
 - **Teams delivery cannot be confirmed:** Power Automate returns `202 Accepted`,

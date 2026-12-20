@@ -58,6 +58,7 @@ class DecisionServiceStageAdvanceTest {
         ReflectionTestUtils.setField(service, "auditService", auditService);
         ReflectionTestUtils.setField(service, "sseController", mock(SseController.class));
         ReflectionTestUtils.setField(service, "approvalStepService", stepService);
+        when(stepService.stillAtStage(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
         ReflectionTestUtils.setField(service, "requesterNotificationService", mock(RequesterNotificationService.class));
         return service;
     }

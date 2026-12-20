@@ -63,23 +63,23 @@ public class RequesterNotificationService {
 
     static String stageTitle(ApprovalStep step) {
         return "Stage " + step.getStageNumber() + " of " + step.getStageCount() + ": "
-                + (step.isApproved() ? "approved" : "rejected") + ", not final";
+                + (step.isApproved() ? "approved" : "denied") + ", not final";
     }
 
     static String stageText(CalloutRequest request, ApprovalStep step) {
         return "Your request for " + request.getResourceName() + " was "
-                + (step.isApproved() ? "approved" : "rejected") + " at stage " + step.getStageNumber()
+                + (step.isApproved() ? "approved" : "denied") + " at stage " + step.getStageNumber()
                 + " of " + step.getStageCount() + ". This is not the final decision. The next approver can "
                 + "change it, and you will be told the outcome. Message: " + step.getMessage();
     }
 
     static String finalTitle(ApprovalStep step) {
-        return "Request " + (step.isApproved() ? "approved" : "rejected");
+        return "Request " + (step.isApproved() ? "approved" : "denied");
     }
 
     static String finalText(CalloutRequest request, ApprovalStep step) {
         return "Your request for " + request.getResourceName() + " has been "
-                + (step.isApproved() ? "approved" : "rejected") + ". This is the final decision. Message: "
+                + (step.isApproved() ? "approved" : "denied") + ". This is the final decision. Message: "
                 + step.getMessage();
     }
 }

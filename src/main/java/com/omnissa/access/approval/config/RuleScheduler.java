@@ -57,6 +57,9 @@ public class RuleScheduler {
     @Autowired
     private com.omnissa.access.approval.service.EscalationService escalationService;
 
+    @Autowired
+    private com.omnissa.access.approval.service.ChainTimeoutService chainTimeoutService;
+
     /** Guards the one-time scope report below. */
     private boolean scopeReported = false;
 
@@ -309,9 +312,21 @@ public class RuleScheduler {
                fixedDelayString = "PT5M", initialDelayString = "PT2M")
     public void applyEscalation() {
         try {
+            // Before the reminders, so nobody is reminded of a request that is
+            // declined a moment later. It belongs on this pool for the same
+            // reason they do: it waits for answers from Access.
+            declineOverdueStages();
             runApplyEscalation();
         } finally {
             schedulerHeartbeat.recordRun(SchedulerHeartbeat.ESCALATION);
+        }
+    }
+
+    private void declineOverdueStages() {
+        try {
+            chainTimeoutService.declineOverdue();
+        } catch (Exception e) {
+            logger.error("The stage time limit sweep failed", e);
         }
     }
 

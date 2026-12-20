@@ -36,6 +36,8 @@ starts from those settings, and the approver can change any of them.
 | 2 | Approve for 8 hours | Overrules stage 1. Nothing is granted yet |
 | 3, final | Approve for 1 hour | The official decision. Access is granted for 1 hour |
 
+![The final approver's review dialog, with what the earlier stages decided](images/tool-chain-review.png)
+
 - **The final approver decides.** The dialog tells them so, and the Chains page
   marks the last stage **Final decision**.
 - **Rejecting at an earlier stage does not end the request.** Until 1.26.0 a
@@ -47,11 +49,43 @@ starts from those settings, and the approver can change any of them.
 
 ### Ownership of a stage
 
-A [claim or an assignment](delegation-escalation.md) covers the current stage
-only. The review dialog and the request page show who holds the stage and for
-how long. When the stage is decided, the claim ends and the next stage starts
-unclaimed. Ownership is advisory here too: anyone who may decide the stage can
-do so, whoever holds it.
+Each stage has one owner at a time, and **only the owner can submit its
+decision**. This differs from a request outside a chain, where
+[ownership](delegation-escalation.md) is advisory.
+
+- **Opening the review claims the stage.** Cancel gives it back. The request
+  page has Claim, Release and Reassign as well.
+- **Take over.** If someone else holds the stage, the dialog shows who and for
+  how long. Anyone who may decide the stage can take it over at once, so an
+  absent owner never blocks a request. The audit trail records it.
+- **Only people who may decide a stage can own it.** The Assign list offers
+  nobody else.
+- **The claim ends with the stage.** The next one starts unclaimed.
+
+### One person, one stage
+
+Someone who decided a stage cannot decide a later stage of the same request.
+Administrators can, so a small team is never stuck. People who already decided
+are left out of the next stage's notifications.
+
+### Time limit for a stage
+
+A chain can decline a request when one stage waits too long. Set it on the
+**Chains** page under **Decline the request if a stage waits longer than**.
+
+- A new chain starts at 3 days. A chain made before 1.26.0 has no limit until
+  you set one.
+- Every stage gets the full time, counted from when that stage started. A claim
+  does not stop the clock.
+- When it runs out, **the whole request is declined**. The requester gets the
+  reason by e-mail and Hub and may request the app again.
+- The reason is kept on the request page as **Timed out, request declined**, and
+  in the audit trail as `stage-timed-out`: the stage, the limit, since when it
+  was waiting, for whom, who held it, and what the earlier stages decided.
+- A changed limit applies at once. Requests that have already waited longer are
+  declined within about five minutes.
+- A request that entered its chain before 1.26.0 starts counting at the first
+  check after the upgrade, not from its arrival.
 
 ### A message from every approver
 
@@ -86,8 +120,10 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
     `ROLE_AUDITOR`. Eligibility is a local check against the acting session's
     granted authorities; no Access API call.
   - **An Access group** — any user resolved as a member of that group, live,
-    via SCIM. Read the group id the same place `OMNISSA_ROLE_MAP` ids come
-    from: sign in and open `GET /api/auth/claims`.
+    via SCIM. Enter the **exact name of a group in Omnissa Access**, or its ID.
+    The name is checked when you save, and the stage keeps the group's ID, so
+    renaming the group later changes nothing. Members also need the Approver or
+    Admin role in this tool to decide.
   - **A specific person** — matched against the acting session's own identity
     (their username or email as they sign in). Unlike a group stage this works
     for local accounts. It is also the narrowest option, and therefore the only
@@ -97,6 +133,13 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
     than a named individual, is what you actually mean.
 - **A chain with no stages is never matched** — it would create a request
   nobody is eligible to decide, so it's skipped rather than routed to it.
+
+### Checking who can decide
+
+For administrators, the Chains page looks every saved stage up in Omnissa Access
+and shows how many people can decide it. It warns when nobody can, and says why:
+the group does not exist or is empty, none of its members is an Approver or
+Admin, or no group is mapped to the role.
 
 ### Saving stages
 
@@ -122,6 +165,13 @@ transaction, then confirms.
 - Deciding a stage you are not eligible for returns `403` with a message
   naming the requirement.
 
+### Reminders
+
+If an expiry rule has an escalation interval, each stage gets one reminder,
+counted from when that stage started. It goes to the chat channel and to that
+stage's approvers. The expiry rule itself still counts from the request's
+arrival, and rejects it whatever the earlier approvers chose.
+
 ### Notifications
 
 Whoever is eligible for the current stage is pushed a **Hub Notification**
@@ -136,6 +186,8 @@ skipped, not treated as an error).
 - **Person stage recipients**: that person, if they are a member of a group
   mapped in `OMNISSA_ROLE_MAP`. Someone outside every mapped group is not
   notified.
+- **Nobody found**: the administrators are told instead, because only they can
+  decide the stage.
 - These notifications are **informational only**. Deciding a request always
   happens by signing in to this tool — never from an action button on the
   notification itself. This is deliberate: a decision made from a notification
@@ -145,12 +197,6 @@ skipped, not treated as an error).
 
 ## What's not here yet
 
-- **No per-stage timeout or escalation.** A stage nobody acts on is handled
-  by the same whole-request expiry rule as an unstaged pending request, which
-  rejects it whatever the earlier approvers chose. If
-  that rule has an escalation interval, the request is escalated once, to the
-  chat channel and the Approver and Admin pool. The stage's own approvers are
-  not targeted, and a later stage does not escalate again.
 - **Bulk "decide all pending" skips chained requests.** Deciding a specific
   stage's approver can't be a bulk action by definition; a chained request is
   logged and left for individual decision. (Unchained requests in a bulk action
@@ -166,6 +212,9 @@ Every chain decision is recorded:
 - `stage-approved` or `stage-rejected` — a stage before the last was decided,
   naming the stage number, the decider, the settings, the message, the stage it
   overruled if any, and the stage it now awaits.
+- `stage-timed-out` — a stage waited longer than the chain's limit and the whole
+  request was declined, with the details listed under
+  [Time limit for a stage](#time-limit-for-a-stage).
 - The final stage's decision is audited like any other approval or rejection,
   and names the decider as the final approver.
 
@@ -176,6 +225,9 @@ Every chain decision is recorded:
   who approved them.
 - `POST /api/approvals/response` refuses a decision on a chained request that
   has no `message`, with `400`. Scripts that decide chained requests need one.
-  They can also send `stage`, and get `409` when the request has moved on.
+  They can also send `stage`, and get `409` when the request has moved on or
+  someone else holds the stage.
+- Existing chains have no time limit until you set one. An existing group stage
+  that holds a group's name instead of its ID starts to work.
 - `GET /api/approvals/requests/{requestId}/chain` returns the stages and what
   each approver decided.

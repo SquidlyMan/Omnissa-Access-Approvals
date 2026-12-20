@@ -1,6 +1,6 @@
 ---
 title: "Access Approval Tool for Omnissa"
-subtitle: "What was built between v1.2 and v1.25.3"
+subtitle: "What was built between v1.2 and v1.26.0"
 author: "Dean Flaming (SquidlyMan)"
 date: "MIT License"
 # One graded list — a page break between groups would separate items
@@ -21,7 +21,7 @@ Omnissa Access, showed them in a list, and posted approve or reject back. Every
 administrator who could sign in could do everything. Every approval was
 permanent.
 
-The list below is what was added between then and v1.25.3, grouped by what it
+The list below is what was added between then and v1.26.0, grouped by what it
 does rather than by the release it arrived in. The version each item shipped in
 is given in brackets.
 
@@ -166,8 +166,9 @@ is given in brackets.
   Admins may always decide any stage. A chain-matched request is exempt from
   Auto-Approval Rules [1.20.0]. Each approver sees the earlier choices, settings
   and messages and can overrule them, the final approver makes the official
-  decision, and every approver's message goes to the requester as it happens
-  [1.26.0]
+  decision, and every approver's message goes to the requester as it happens.
+  Each stage has one owner, one person decides one stage, and a stage that waits
+  too long declines the request [1.26.0]
 - **Hub Notifications**, an additional notify-only delivery channel: whoever is
   eligible for a chain's current stage is pushed a notification on entry and
   every stage advance, never with a decision action button [1.20.0]

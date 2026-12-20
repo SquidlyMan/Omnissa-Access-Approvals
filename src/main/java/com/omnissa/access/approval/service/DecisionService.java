@@ -3,6 +3,7 @@ package com.omnissa.access.approval.service;
 import com.omnissa.access.approval.controller.SseController;
 import com.omnissa.access.approval.interfaces.ApprovalsInterface;
 import com.omnissa.access.approval.interfaces.EntitlementsInterface;
+import com.omnissa.access.approval.model.ApprovalChain;
 import com.omnissa.access.approval.model.ApprovalStage;
 import com.omnissa.access.approval.model.ApprovalStep;
 import com.omnissa.access.approval.model.CalloutRequest;
@@ -61,12 +62,40 @@ public class DecisionService {
         return deliver(request, requestId, approved, message, ttlMinutes, reRequestable, decider, "").outcome();
     }
 
+    /** Who the chat channel and the decision webhook see when a chain stage ran out of time. */
+    public static final String STAGE_TIMEOUT_DECIDER = "approval-chain-timeout";
+
+    /**
+     * One lock per request (by hash), so a person's decision and the time
+     * limit cannot both reach Access for the same request. In memory is enough:
+     * the embedded database allows one running instance.
+     */
+    private final Object[] chainLocks = java.util.stream.IntStream.range(0, 64)
+            .mapToObj(i -> new Object()).toArray();
+
+    private Object chainLock(String requestId) {
+        return chainLocks[Math.floorMod(requestId.hashCode(), chainLocks.length)];
+    }
+
     /** A decision handed to Access, and whether its e-mail went out. */
     private record Delivery(DecisionOutcome outcome, boolean emailed) {
     }
 
     private Delivery deliver(CalloutRequest request, String requestId, boolean approved, String message,
                              Integer ttlMinutes, Boolean reRequestable, String decider, String chainNote) {
+        String note = (message != null && !message.isBlank()) ? " — " + message : "";
+        return deliver(request, requestId, approved, message, ttlMinutes, reRequestable, decider, decider,
+                approved ? "approved" : "rejected",
+                (approved ? "Approved by " : "Rejected by ") + decider + chainNote + note);
+    }
+
+    /**
+     * @param decider     stored on the request and the audit entry
+     * @param announcedAs who the chat channel and webhook name
+     */
+    private Delivery deliver(CalloutRequest request, String requestId, boolean approved, String message,
+                             Integer ttlMinutes, Boolean reRequestable, String decider, String announcedAs,
+                             String auditAction, String auditText) {
         boolean emailed = false;
         DecisionOutcome outcome = approvalsInterface.requestResponse(new CalloutResponse(requestId, approved, message));
         switch (outcome) {
@@ -74,12 +103,9 @@ public class DecisionService {
                 String ttlNote = approved
                         ? applyGrant(requestId, true, ttlMinutes, reRequestable, decider)
                         : applyDecline(requestId, reRequestable, decider);
-                String note = (message != null && !message.isBlank()) ? " — " + message : "";
                 // Attribute the audit entry to the resolved decider — a Slack
                 // approver has no Spring session, so currentAdmin() would say "system".
-                auditService.recordFor(approved ? "approved" : "rejected", request,
-                        (approved ? "Approved by " : "Rejected by ") + decider + chainNote + note + ttlNote,
-                        decider);
+                auditService.recordFor(auditAction, request, auditText + ttlNote, decider);
                 // Re-read: applyGrant/applyDecline persist the TTL and re-request
                 // policy on their own instance, so `request` — loaded before the
                 // decision was applied — still has none of it. The notification
@@ -87,7 +113,7 @@ public class DecisionService {
                 // saved rather than what was asked for.
                 CalloutRequest decided = approvalsRepository.findByRequestId(requestId);
                 webhookNotifier.notifyDecision(decided != null ? decided : request,
-                        approved, decider, null);
+                        approved, announcedAs, null);
                 emailed = mailNotification.sendEmailNotification(requestId, approved);
                 sseController.publishQueueUpdate("queue-updated");
             }
@@ -134,6 +160,13 @@ public class DecisionService {
             throw new IllegalArgumentException("The message is too long. Use at most "
                     + ApprovalStep.MAX_MESSAGE_LENGTH + " characters.");
         }
+        synchronized (chainLock(request.getRequestId())) {
+            return decideStage(request, approved, text, ttlMinutes, reRequestable, expectedStage, decider);
+        }
+    }
+
+    private ChainDecision decideStage(CalloutRequest request, boolean approved, String text, Integer ttlMinutes,
+                                      Boolean reRequestable, Integer expectedStage, String decider) {
         int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
         if (!"pending".equalsIgnoreCase(request.getState())
                 || (expectedStage != null && expectedStage != current)) {
@@ -172,8 +205,74 @@ public class DecisionService {
                 : advanceStage(request, step, overruled, stages, decider);
     }
 
+    /**
+     * Decline a whole request because its current stage waited too long. The
+     * reason goes to the requester, the audit trail and the request's own
+     * history. The user is not blocked and may request the app again.
+     *
+     * @return true when the request was declined
+     */
+    public boolean declineTimedOut(String requestId, ApprovalChain chain) {
+        synchronized (chainLock(requestId)) {
+            // Read inside the lock: someone may have decided since the sweep listed it.
+            CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+            if (request == null || !chain.getId().equals(request.getChainId())) {
+                return false;
+            }
+            Date deadline = approvalChainService.deadline(request);
+            if (deadline == null || deadline.after(new Date())) {
+                return false;
+            }
+            int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
+            int stageCount = Math.max(approvalChainService.stagesFor(chain.getId()).size(), current);
+            String limit = WebhookNotifier.humanDuration(chain.getStageTimeoutMinutes());
+            List<ApprovalStep> earlier = approvalStepService.stepsFor(requestId);
+
+            ApprovalStep step = new ApprovalStep();
+            step.setRequestId(requestId);
+            step.setChainId(chain.getId());
+            step.setChainName(chain.getName());
+            step.setStageNumber(current);
+            step.setStageCount(stageCount);
+            step.setApproved(false);
+            step.setFinalStage(true);
+            step.setTimedOut(true);
+            step.setReRequestable(true);
+            step.setDecidedBy("system");
+            step.setDecidedAt(new Date());
+            step.setMessage("Declined automatically because nobody decided stage " + current + " of " + stageCount
+                    + " within " + limit + ". You can request it again.");
+
+            ApprovalStage stage = approvalChainService.currentStage(request);
+            String owner = request.getAssignedOwner();
+            StringBuilder detail = new StringBuilder("Request declined automatically: stage ").append(current)
+                    .append(" of ").append(stageCount).append(" in approval chain \"").append(chain.getName())
+                    .append("\" waited longer than its limit of ").append(limit)
+                    .append(", since ").append(request.getStageStartedAt().toInstant()).append(". It was waiting for ")
+                    .append(stage != null ? stage.describe() : "a stage that no longer exists")
+                    .append(owner == null || owner.isBlank() ? ", and nobody had claimed it."
+                            : ", and was held by " + owner + ".");
+            earlier.forEach(s -> detail.append(" Stage ").append(s.getStageNumber()).append(" was ")
+                    .append(s.isApproved() ? "approved" : "rejected").append(" by ").append(s.getDecidedBy())
+                    .append("."));
+
+            Delivery delivery = deliver(request, requestId, false, step.getMessage(), null, true, "system",
+                    STAGE_TIMEOUT_DECIDER, "stage-timed-out", detail.toString());
+            if (delivery.outcome() != DecisionOutcome.DELIVERED) {
+                return false; // UNREACHABLE is retried by the next sweep; EXPIRED is already recorded
+            }
+            step.setEmailed(delivery.emailed());
+            requesterNotificationService.notifyFinalByHub(request, step);
+            approvalStepService.saveQuietly(step);
+            return true;
+        }
+    }
+
     private ChainDecision decideFinalStage(CalloutRequest request, ApprovalStep step, String overruled,
                                            String decider) {
+        if (!approvalStepService.stillAtStage(request, step.getStageNumber())) {
+            return new ChainDecision(DecisionOutcome.STAGE_CHANGED, false);
+        }
         Delivery delivery = deliver(request, request.getRequestId(), step.isApproved(), step.getMessage(),
                 step.getTtlMinutes(), step.getReRequestable(), decider,
                 " as the final approver (stage " + step.getStageNumber() + " of " + step.getStageCount() + ")"

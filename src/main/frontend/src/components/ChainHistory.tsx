@@ -36,7 +36,7 @@ export default function ChainHistory({ progress, pending, owner, assignedAt }: {
               {step && (
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${step.approved
                   ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                  {step.approved ? 'Approved' : 'Rejected'}
+                  {step.timedOut ? 'Timed out, request declined' : step.approved ? 'Approved' : 'Rejected'}
                 </span>
               )}
               {step?.overruled && (
@@ -48,9 +48,9 @@ export default function ChainHistory({ progress, pending, owner, assignedAt }: {
             {step ? (
               <>
                 <p className="mt-1 text-xs text-gray-500">
-                  {ownerLabel(step.decidedBy)} · {new Date(step.decidedAt).toLocaleString()}
+                  {step.timedOut ? 'Automatic' : ownerLabel(step.decidedBy)} · {new Date(step.decidedAt).toLocaleString()}
                 </p>
-                <p className="mt-1 text-gray-700">{describeStepSettings(step)}</p>
+                {!step.timedOut && <p className="mt-1 text-gray-700">{describeStepSettings(step)}</p>}
                 <p className="mt-1 text-gray-900 break-words whitespace-pre-wrap">“{step.message}”</p>
                 <p className={`mt-1 text-xs ${step.emailed || step.hubNotified ? 'text-gray-400' : 'text-amber-700'}`}>
                   {deliveryText(step.emailed, step.hubNotified)}
@@ -66,9 +66,15 @@ export default function ChainHistory({ progress, pending, owner, assignedAt }: {
                     : 'Nobody has claimed this stage'}
                 </p>
               )}
+              {pending && n === progress.currentStage && progress.deadline && (
+                <p className="mt-1 text-xs text-amber-700">
+                  Declined automatically if not decided by {new Date(progress.deadline).toLocaleString()}
+                </p>
+              )}
               <p className="mt-1 text-xs text-gray-500">
-                {n < progress.currentStage || !pending
+                {n < progress.currentStage
                   ? 'Decided before this version recorded each stage. See the audit trail.'
+                  : !pending ? 'The request ended before this stage was decided. See the audit trail.'
                   : `${n === progress.currentStage ? 'Awaiting decision' : 'Not reached yet'}${stage ? ` · ${describeStage(stage)}` : ''}`}
               </p>
               </>
