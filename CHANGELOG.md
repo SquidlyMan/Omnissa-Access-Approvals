@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Approval chains, reworked: every approver sees and can overrule the earlier
 ones, the final approver decides, and a stage cannot wait for ever. A request
-that matches no chain is decided as before. The suite is 557 tests (27 new).
+that matches no chain is decided as before. The suite is 563 tests (33 new).
 
 **Upgrading with chains in use.** A rejection before the last stage no longer
 ends a request. Every chain approver has to write a message. Open the Chains page
@@ -62,6 +62,15 @@ their place.
 - **A chain stage accepts an Access group by name**, not only by ID, and checks
   it when you save. The Chains page shows admins how many people can decide each
   stage, and warns when nobody can.
+- **The Chains page explains roles and groups.** An **i** beside each stage, and
+  beside the fields for a new one, says who can decide and where the role comes
+  from. It opens on hover, with the keyboard or on tap. For a role stage the page
+  names the Access group behind the role and how many people are in it, so an
+  empty Approver group is visible at once. For an Access group stage it says how
+  many members cannot decide because they lack the role. Roles read as Approver
+  and Admin, not `ROLE_APPROVER` and `ROLE_ADMIN`, and Viewer and Auditor are
+  marked as unable to decide on their own. Help and the documents have a worked
+  example.
 - `GET /api/chains/{id}/check` returns that check, and
   `POST /api/approvals/requests/{requestId}/take-over` takes over a stage.
 - `GET /api/approvals/requests/{requestId}/chain` returns the same history.

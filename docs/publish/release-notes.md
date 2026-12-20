@@ -124,7 +124,7 @@ see the companion **Feature Summary** document.
 # What's New in Access Approval Tool v1.26.0
 
 Approval chains, reworked. A request that matches no chain is decided as before.
-The suite is 557 tests.
+The suite is 563 tests.
 
 > **⚠ Upgrade note — if you use approval chains.** A rejection before the last
 > stage no longer ends a request; it goes to the next approver. Every chain
@@ -155,6 +155,11 @@ The suite is 557 tests.
 - **Access groups by name.** A stage accepts a group's exact name as well as its
   ID and checks it when you save. Until now a name was accepted without an error
   and then matched nobody, so only admins could decide the stage.
+- **The Chains page explains roles and groups.** An **i** beside each stage says
+  who can decide it. A stage set to the Approver role names the Access group the
+  role comes from and how many people are in it, so an empty one is visible at
+  once. An Access group stage says how many members cannot decide because they
+  are not Approvers. Help has a worked example.
 - **Fixed:** settings chosen before the last stage were lost, so 5 minutes at
   stage 1 became permanent at the end unless the final approver changed it. A
   claim on stage 1 also carried over to the later stages.

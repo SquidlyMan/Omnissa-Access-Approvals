@@ -171,6 +171,8 @@ export interface ApprovalChain {
 export interface StageCheck {
   stageOrder: number
   people: number
+  /** Where the people come from, or why some of a group cannot decide. */
+  note: string | null
   problem: string | null
 }
 

@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
+import InfoTip from '../components/InfoTip'
+import { roleLabelOf } from '../lib/accounts'
 import { DEFAULT_STAGE_LIMIT, describeStage, STAGE_LIMITS } from '../lib/chains'
 import { formatDuration } from '../utils/duration'
 import { getCsrfToken } from '../utils/csrf'
@@ -7,6 +9,9 @@ import { canAdminister, FORBIDDEN_MESSAGE } from '../lib/permissions'
 import type { ApprovalChain, ApprovalStage, StageCheck } from '../types'
 
 const ROLE_OPTIONS = ['ROLE_ADMIN', 'ROLE_APPROVER', 'ROLE_VIEWER', 'ROLE_AUDITOR']
+
+/** Viewer and Auditor never decide requests, so a stage asking for one needs a second role to work. */
+const canDecide = (role: string) => role === 'ROLE_ADMIN' || role === 'ROLE_APPROVER'
 
 // A stage row being edited locally, before "Save Stages" PUTs the whole
 // ordered list — matches the backend's replace-the-list-in-one-call design
@@ -35,6 +40,39 @@ const VALUE_LABELS: Record<ApproverType, string> = {
   ROLE: 'Role',
   GROUP: 'Group name in Omnissa Access',
   USER: 'Username or email',
+}
+
+/** The same explanation beside the form and beside each stage, so they cannot disagree. */
+function StageTip({ type, role }: { type: ApproverType; role?: string }) {
+  if (type === 'GROUP') {
+    return (
+      <InfoTip label="About Access group stages">
+        <p>Any member of this Omnissa Access group can decide the stage, if they are also an Approver or Admin in this tool.</p>
+        <p>Being in the group does not make someone an Approver. That comes from the Access group your server maps to the Approver role.</p>
+      </InfoTip>
+    )
+  }
+  if (type === 'USER') {
+    return (
+      <InfoTip label="About specific person stages">
+        <p>Only this person can decide the stage, or any admin. They must be an Approver or Admin in this tool.</p>
+        <p>If they are away, an admin has to step in. A role or a group is safer for a team.</p>
+      </InfoTip>
+    )
+  }
+  const label = role ? roleLabelOf(role) : 'Approver'
+  return (
+    <InfoTip label={`About the ${label} role`}>
+      {role && !canDecide(role)
+        ? <p>{label} alone cannot decide requests. This stage only works for someone who is also an Approver. Choose Approver instead.</p>
+        : <p>Anyone with the {label} role in this tool can decide the stage{label === 'Admin' ? '' : ', and so can any admin'}.</p>}
+      <p>
+        The role comes from an Omnissa Access group. Your server links the two in OMNISSA_ROLE_MAP. To give someone
+        the role, add them to that group in Omnissa Access. They get it the next time they sign in.
+      </p>
+      <p>If that group is empty, nobody has the role.</p>
+    </InfoTip>
+  )
 }
 
 function describeChain(chain: ApprovalChain): string {
@@ -394,9 +432,12 @@ export default function ChainsPage() {
                           <ol className="py-3 space-y-2">
                             {draftStages.map((stage, i) => (
                               <li key={i} className="bg-white rounded-lg border border-gray-200 px-3 py-2">
-                              <div className="flex items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                                 <span className="text-xs font-medium text-gray-400 w-14 shrink-0">Stage {i + 1}</span>
-                                <span className="flex-1 text-sm text-gray-700">{describeStage(stage)}</span>
+                                <span className="flex-1 min-w-[10rem] text-sm text-gray-700">
+                                  {describeStage(stage)}{' '}
+                                  <StageTip type={stage.approverType} role={stage.approverValue} />
+                                </span>
                                 {i === draftStages.length - 1 && (
                                   <span
                                     title="This stage's choice is the official decision sent to Omnissa Access"
@@ -439,6 +480,7 @@ export default function ChainsPage() {
                                   : <p className="mt-1 text-xs text-gray-400">
                                       {check.people === 0 ? 'Admins can decide this stage'
                                         : `${check.people} ${check.people === 1 ? 'person' : 'people'} can decide this stage, and any admin`}
+                                      {check.note && `. ${check.note}`}
                                     </p>
                               ))(checks.find(c => c.stageOrder === i + 1))}
                               </li>
@@ -466,7 +508,15 @@ export default function ChainsPage() {
                           <>
                             <div className="flex flex-wrap items-end gap-3 py-3 border-t border-gray-200">
                               <div>
-                                <label className="block text-xs font-medium text-gray-700 mb-1">Type</label>
+                                <label className="block text-xs font-medium text-gray-700 mb-1">
+                                  Type{' '}
+                                  <InfoTip label="About stage types">
+                                    <p><strong>Role:</strong> everyone who holds a role in this tool, such as Approver.</p>
+                                    <p><strong>Access group:</strong> the members of one Omnissa Access group, such as a team's managers.</p>
+                                    <p><strong>Specific person:</strong> one named person.</p>
+                                    <p>Whichever you choose, only an Approver or Admin in this tool can decide.</p>
+                                  </InfoTip>
+                                </label>
                                 <select
                                   value={newStageType}
                                   onChange={e => {
@@ -483,7 +533,8 @@ export default function ChainsPage() {
                               </div>
                               <div className="flex-1 min-w-[10rem]">
                                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                                  {VALUE_LABELS[newStageType]}
+                                  {VALUE_LABELS[newStageType]}{' '}
+                                  <StageTip type={newStageType} role={newStageValue} />
                                 </label>
                                 {newStageType === 'ROLE' ? (
                                   <select
@@ -491,7 +542,11 @@ export default function ChainsPage() {
                                     onChange={e => setNewStageValue(e.target.value)}
                                     className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                                   >
-                                    {ROLE_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+                                    {ROLE_OPTIONS.map(r => (
+                                      <option key={r} value={r}>
+                                        {roleLabelOf(r)}{canDecide(r) ? '' : ' (cannot decide on its own)'}
+                                      </option>
+                                    ))}
                                   </select>
                                 ) : (
                                   <input

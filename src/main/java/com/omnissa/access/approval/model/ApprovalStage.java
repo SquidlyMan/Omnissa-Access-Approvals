@@ -1,5 +1,6 @@
 package com.omnissa.access.approval.model;
 
+import com.omnissa.access.approval.model.security.AuthorityName;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -92,7 +93,7 @@ public class ApprovalStage {
     /** Who may decide this stage, in words. */
     public String describe() {
         if ("ROLE".equalsIgnoreCase(approverType)) {
-            return "anyone with the " + approverValue + " role";
+            return "anyone with the " + AuthorityName.label(approverValue) + " role";
         }
         if ("USER".equalsIgnoreCase(approverType)) {
             return approverValue;

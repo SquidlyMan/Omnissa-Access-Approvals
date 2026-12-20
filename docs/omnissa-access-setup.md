@@ -63,7 +63,8 @@ credentials.
    such as *App Approval Admins* / *Approvers* / *Auditors*, not existing
    operational groups — and map them with `OMNISSA_ROLE_MAP`. Sign in once and
    open `/api/auth/claims` to read the group **ids**; the map matches on id, not
-   name. See [Roles](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/README.md#roles).
+   name. Then add people to the groups. An empty Approvers group means nobody is
+   an Approver. See [Roles](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/README.md#roles).
 5. **Restrict which users may authenticate through this client** — a user
    who signs in through it holds Viewer until a mapped group grants more, but
    the client is still the front door to the tool.

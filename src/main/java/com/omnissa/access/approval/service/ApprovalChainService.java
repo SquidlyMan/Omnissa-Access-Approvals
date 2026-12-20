@@ -5,6 +5,7 @@ import com.omnissa.access.approval.model.ApprovalStage;
 import com.omnissa.access.approval.model.ApprovalStep;
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.ChainProgress;
+import com.omnissa.access.approval.model.GroupLookup;
 import com.omnissa.access.approval.model.GroupMember;
 import com.omnissa.access.approval.model.HubNotificationOutcome;
 import com.omnissa.access.approval.model.StageCheck;
@@ -28,6 +29,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -129,7 +131,7 @@ public class ApprovalChainService {
         if ("ROLE".equalsIgnoreCase(stage.getApproverType())) {
             String role = stage.getApproverValue();
             return hasAuthority(authentication, role) ? null
-                    : "Stage " + current + " of this chain requires the " + role + " role.";
+                    : "Stage " + current + " of this chain requires the " + AuthorityName.label(role) + " role.";
         }
 
         if ("GROUP".equalsIgnoreCase(stage.getApproverType())) {
@@ -332,15 +334,84 @@ public class ApprovalChainService {
         return stagesFor(chainId).stream().map(stage -> {
             List<GroupMember> deciders = deciders(stage, admins);
             int people = (int) deciders.stream().filter(m -> !adminIds.contains(m.scimId())).count();
-            return new StageCheck(stage.getStageOrder(), people, deciders.isEmpty() ? stageProblem(stage) : null);
+            return deciders.isEmpty() ? new StageCheck(stage.getStageOrder(), 0, null, stageProblem(stage))
+                    : new StageCheck(stage.getStageOrder(), people, stageNote(stage, deciders.size()), null);
         }).toList();
     }
+
+    /** One Access group that {@code OMNISSA_ROLE_MAP} gives a role to. */
+    private record RoleGroup(String id, GroupLookup group, int members) {
+        String describe() {
+            return "\"" + (group.name() != null ? group.name() : id) + "\" ("
+                    + (members == 1 ? "1 person" : members + " people") + ")";
+        }
+    }
+
+    /**
+     * The groups behind a role. The Chains page names them because the role
+     * alone says nothing about who holds it or where to add somebody.
+     */
+    private List<RoleGroup> groupsGiving(AuthorityName role) {
+        return GroupRoleMapper.parse(roleMap).entrySet().stream().filter(e -> e.getValue() == role)
+                .map(e -> new RoleGroup(e.getKey(), accessGroupService.lookup(e.getKey()),
+                        accessGroupService.resolveMembers(e.getKey()).size()))
+                .toList();
+    }
+
+    private String stageNote(ApprovalStage stage, int deciders) {
+        if ("ROLE".equalsIgnoreCase(stage.getApproverType())) {
+            List<RoleGroup> groups = groupsGiving(AuthorityName.valueOf(stage.getApproverValue().toUpperCase(Locale.ROOT)));
+            return AuthorityName.label(stage.getApproverValue()) + " comes from the Access group"
+                    + (groups.size() == 1 ? " " : "s ")
+                    + String.join(" and ", groups.stream().map(RoleGroup::describe).toList()) + ".";
+        }
+        if ("GROUP".equalsIgnoreCase(stage.getApproverType())) {
+            int members = accessGroupService.resolveMembers(stage.getApproverValue()).size();
+            return members <= deciders ? null : (members - deciders) + " of the " + members + " members of this group "
+                    + "cannot decide, because they are not Approvers or Admins in this tool.";
+        }
+        return null;
+    }
+
+    private String roleProblem(String value) {
+        AuthorityName role;
+        try {
+            role = AuthorityName.valueOf(value.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return "\"" + value + "\" is not a role in this tool. Only admins can decide this stage.";
+        }
+        String label = AuthorityName.label(value);
+        if (role != AuthorityName.ROLE_APPROVER && role != AuthorityName.ROLE_ADMIN) {
+            return label + " alone cannot decide requests, and nobody holds it together with Approver. "
+                    + "Use the Approver role or an Access group here. Only admins can decide this stage.";
+        }
+        String until = role == AuthorityName.ROLE_ADMIN ? " Until then, only a local admin account can decide this stage."
+                : " Until then, only admins and local accounts with the role can decide this stage.";
+        List<RoleGroup> groups = groupsGiving(role);
+        if (groups.isEmpty()) {
+            return "Nobody is an " + label + " through Omnissa Access, because OMNISSA_ROLE_MAP gives that role to "
+                    + "no group. Add the ID of an Access group to it on the server." + until;
+        }
+        for (RoleGroup g : groups) {
+            if (g.group().status() == GroupLookup.Status.UNREACHABLE) {
+                return "Omnissa Access could not be reached to check who is an " + label + ".";
+            }
+            if (g.group().status() != GroupLookup.Status.FOUND) {
+                return "OMNISSA_ROLE_MAP gives " + label + " to the group ID " + g.id() + ", and Omnissa Access has no "
+                        + "such group. Correct the ID on the server." + until;
+            }
+        }
+        return "Nobody is an " + label + " yet. The role comes from the Access group"
+                + (groups.size() == 1 ? " " : "s ")
+                + String.join(" and ", groups.stream().map(RoleGroup::describe).toList())
+                + ". Add people to it in Omnissa Access." + until;
+    }
+
 
     private String stageProblem(ApprovalStage stage) {
         String onlyAdmins = " Only admins can decide this stage.";
         if ("ROLE".equalsIgnoreCase(stage.getApproverType())) {
-            return "Nobody was found with " + stage.getApproverValue() + " who can also decide requests. Check "
-                    + "that an Access group is mapped to the role in OMNISSA_ROLE_MAP and has members." + onlyAdmins;
+            return roleProblem(stage.getApproverValue());
         }
         if ("USER".equalsIgnoreCase(stage.getApproverType())) {
             return stage.getApproverValue() + " was not found among the people mapped to Approver or Admin in "
@@ -355,7 +426,7 @@ public class ApprovalChainService {
             case FOUND -> accessGroupService.resolveMembers(stage.getApproverValue()).isEmpty()
                     ? "The group \"" + group + "\" has no members in Omnissa Access." + onlyAdmins
                     : "Nobody in the group \"" + group + "\" is an Approver or Admin in this tool, which deciding "
-                            + "always needs." + onlyAdmins;
+                            + "always needs. Being in this group does not give them a role." + onlyAdmins;
         };
     }
 

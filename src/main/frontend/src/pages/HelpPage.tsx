@@ -402,6 +402,11 @@ export default function HelpPage() {
           <CodeBlock>{'OMNISSA_ROLE_MAP=05eb7969-…:ADMIN,63173f00-…:APPROVER,4378e8f5-…:AUDITOR'}</CodeBlock>
           <ul className="list-disc pl-5 space-y-2">
             <li>
+              <span className="font-medium text-gray-800">A role is whoever is in its group.</span>{' '}
+              There is no list of approvers to fill in here. To make someone an Approver, add them to the Access
+              group mapped to APPROVER. If that group is empty, nobody is an Approver.
+            </li>
+            <li>
               <span className="font-medium text-gray-800">It matches group ids, not names.</span> A
               rename in Access would otherwise silently drop everyone to Viewer with no error. Sign
               in and open <Code>/api/auth/claims</Code> to read the ids — it pairs each id with its
@@ -946,14 +951,15 @@ export default function HelpPage() {
             </li>
             <li>
               Each stage requires <span className="font-medium text-gray-800">anyone
-              holding a role</span> (Admin, Approver, Viewer or Auditor),{' '}
+              holding a role</span> (normally Approver or Admin),{' '}
               <span className="font-medium text-gray-800">anyone in a specific Access group</span>{' '}
               — a real group in Omnissa Access, entered by its exact name or its ID — or{' '}
               <span className="font-medium text-gray-800">one named person</span>, matched on the
               username or email they sign in with. Meeting the stage is not enough on its own: the
               person must also hold Approver or Admin to decide. A Viewer or Auditor stage can
               only be met by someone who also holds Approver, or by an Admin. For admins, the Chains
-              page shows how many people can decide each saved stage, and warns when nobody can.
+              page shows how many people can decide each saved stage, names the Access group behind a
+              role, and says what to fix when nobody can decide.
             </li>
             <li>
               The request stays pending until the last stage is decided. The request page shows
@@ -970,6 +976,34 @@ export default function HelpPage() {
               is eligible to decide, so it's skipped rather than routed to it.
             </li>
           </ul>
+          <p className="font-medium text-gray-800">Where the Approver role comes from</p>
+          <p>
+            Approver is a role in this tool, not a group in Omnissa Access. Your server links an Access
+            group to it in <EnvVar name="OMNISSA_ROLE_MAP" />. A stage set to the Approver role means
+            everyone in that group, and nobody if the group is empty.
+          </p>
+          <p>For a chain of Office Managers, then Approvers, then Admins:</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              <span className="font-medium text-gray-800">Stage 1, Access group Office Managers.</span>{' '}
+              Each manager must be in Office Managers and also in the group mapped to APPROVER. Being in
+              Office Managers does not make them an Approver.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Stage 2, role Approver.</span> Somebody else has
+              to be in the group mapped to APPROVER, because one person cannot decide two stages.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Stage 3, role Admin.</span> Anyone in the group
+              mapped to ADMIN.
+            </li>
+          </ul>
+          <p>
+            Instead of adding each manager to a second group, an administrator can map Office Managers to
+            APPROVER on the server. An Approver can also decide any request that is on no chain, so give
+            the role only to people you trust with that. After a change, people sign out and in again
+            before they can decide.
+          </p>
           <p className="font-medium text-gray-800">Notifications</p>
           <p>
             Whoever is eligible for the current stage is pushed a Hub Notification when a request

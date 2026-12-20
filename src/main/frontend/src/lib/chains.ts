@@ -1,5 +1,6 @@
 import type { ApprovalStage, ApprovalStep } from '../types'
 import { formatDuration } from '../utils/duration'
+import { roleLabelOf } from './accounts'
 
 /**
  * Longest message an approver can send, mirrored from ApprovalStep on the
@@ -9,7 +10,7 @@ export const MAX_MESSAGE_LENGTH = 255
 
 /** Who may decide a stage, in words. */
 export function describeStage(stage: Pick<ApprovalStage, 'approverType' | 'approverValue' | 'approverLabel'>): string {
-  if (stage.approverType === 'ROLE') return `Anyone with the ${stage.approverValue} role`
+  if (stage.approverType === 'ROLE') return `Anyone with the ${roleLabelOf(stage.approverValue)} role`
   if (stage.approverType === 'USER') return `${stage.approverValue} specifically`
   return `Anyone in Access group "${stage.approverLabel ?? stage.approverValue}"`
 }

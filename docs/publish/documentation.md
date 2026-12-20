@@ -177,6 +177,10 @@ Configure with `OMNISSA_ROLE_MAP` as comma-separated `<groupId>:<ROLE>` pairs.
 Sign in and open `/api/auth/claims` to read your tenant's group ids paired with
 their display names.
 
+There is no list of approvers to fill in here. Everyone in a mapped group holds
+its role, and an empty group means nobody does. To make someone an Approver, add
+them to that group in Omnissa Access.
+
 Points that matter in practice:
 
 - **Matching is on group *ids*, not names.** Renaming a group in Access would
@@ -288,13 +292,18 @@ approver deciding it outright.
 - A matched request is exempt from Auto-Approval Rules — a chain exists
   specifically to require sequential human judgment, so an auto-rule is never
   allowed to auto-decide it on arrival.
-- Each stage requires **anyone holding a role** (Admin, Approver, Viewer or
-  Auditor), **anyone in a specific Access group** (its exact name in Omnissa
+- Each stage requires **anyone holding a role** (normally Approver or Admin),
+  **anyone in a specific Access group** (its exact name in Omnissa
   Access, or its ID), or **one named person** — matched against the
   acting session's own identity, which unlike a group stage also works for
   local accounts. A named-person stage is the narrowest, and so the only one
   that becomes undecidable when that person leaves; the administrator override
   is what keeps that from being a dead end.
+- **The Approver role comes from an Access group**, the one that
+  `OMNISSA_ROLE_MAP` links to `APPROVER`. A stage set to Approver means everyone
+  in that group, and nobody if it is empty. Members of any other group, such as
+  Office Managers, also need the Approver or Admin role before they can decide
+  a stage set to their group. Being in the group does not give them the role.
 - The request stays pending until the last stage is decided. The request page
   lists every stage, and the queue marks the request **Chain · stage N**.
 - **Each stage has one owner, and only the owner can submit.** Opening the
@@ -317,7 +326,8 @@ approver deciding it outright.
 
 If an expiry rule has an escalation interval, each stage gets its own reminder,
 sent to that stage's approvers. For administrators, the Chains page shows how
-many people can decide each stage and warns when nobody can.
+many people can decide each stage, names the Access group behind a role, and
+says what to fix when nobody can decide.
 
 Every chain decision appears in the audit trail — `chain-matched` when a
 request is routed into a chain, `stage-approved` or `stage-rejected` for each
@@ -1133,6 +1143,7 @@ A complete demonstration takes roughly thirty minutes on a fresh tenant.
 | Requests never appear in the queue | Confirm the URI ends in `/api/approvals/new` and Basic-auth values match both sides. Behind a UAG, keep Identity Bridging **off** for that path — the callout carries no user identity |
 | Requests missing, Access thinks they are pending | Use **Pull from Access** on the queue. `/api/health/deps` reports `DEGRADED` for this automatically |
 | Every user is a Viewer | The OIDC client is missing the **`group`** scope, or `OMNISSA_ROLE_MAP` uses group *names* instead of ids |
+| The Chains page says nobody is an Approver | The Access group that `OMNISSA_ROLE_MAP` links to `APPROVER` is empty, is missing, or was never linked. Add people to that group in Omnissa Access. They sign out and in again before they can decide |
 | Role change had no effect | Roles come from the token — the user must sign out and back in |
 | OIDC login fails | Issuer must be `https://<tenant>/SAAS/auth` exactly; redirect URI must match exactly |
 | Sign-in ends on a *Whitelabel Error Page* at `/apple-touch-icon-precomposed.png?continue` | Fixed in 1.23.3 — a browser's own icon probe had been saved as the post-login destination. On an older version, sign in again; the replay consumed it |

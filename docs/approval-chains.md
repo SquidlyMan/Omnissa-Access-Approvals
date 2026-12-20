@@ -116,9 +116,11 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
   criteria is required, or the chain matches nothing (the same reasoning that
   makes an empty MATCH auto-rule select nothing rather than everything).
 - An ordered list of **stages**, each requiring either:
-  - **A role** — `ROLE_ADMIN`, `ROLE_APPROVER`, `ROLE_VIEWER` or
-    `ROLE_AUDITOR`. Eligibility is a local check against the acting session's
-    granted authorities; no Access API call.
+  - **A role** — normally Approver or Admin. Everyone who holds that role in
+    this tool can decide the stage. See
+    [Where the Approver role comes from](#where-the-approver-role-comes-from).
+    Viewer and Auditor can be chosen, but neither decides requests, so such a
+    stage only works for someone who is also an Approver.
   - **An Access group** — any user resolved as a member of that group, live,
     via SCIM. Enter the **exact name of a group in Omnissa Access**, or its ID.
     The name is checked when you save, and the stage keeps the group's ID, so
@@ -134,12 +136,60 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
 - **A chain with no stages is never matched** — it would create a request
   nobody is eligible to decide, so it's skipped rather than routed to it.
 
+### Where the Approver role comes from
+
+**Approver** is a role in this tool. It is not a group in Omnissa Access, and
+there is no list of approvers to fill in here. For everyone who signs in with
+Omnissa Access, the role comes from an Access group:
+
+1. `OMNISSA_ROLE_MAP` on the server links the ID of an Access group to
+   `APPROVER`. You choose which group.
+2. Everyone in that group is an Approver the next time they sign in.
+3. If the group is empty, or no group is linked, nobody is an Approver through
+   Omnissa Access.
+
+A stage set to the Approver role means everyone in that linked group. If several
+groups are linked to `APPROVER`, it means everyone in any of them. In the API
+and in older releases the role is written `ROLE_APPROVER`.
+
+**An Access group stage needs the role too.** Being in Office Managers makes
+someone match an Office Managers stage. It does not make them an Approver, and
+only an Approver or Admin can decide.
+
+#### Example: Office Managers, then Approvers, then Admins
+
+| Stage | Set it to | Who must be where in Omnissa Access |
+|---|---|---|
+| 1 | Access group, Office Managers | Each manager is in Office Managers **and** in the group linked to `APPROVER` |
+| 2 | Role, Approver | At least one other person is in the group linked to `APPROVER` |
+| 3, final | Role, Admin | At least one person is in the group linked to `ADMIN` |
+
+- Office Managers can decide stage 2 as well, because they are Approvers. One
+  person still cannot decide both stages of a request, so stage 2 needs somebody
+  else.
+- You can link Office Managers to `APPROVER` in `OMNISSA_ROLE_MAP` instead of
+  adding each manager to a second group. Every future member then becomes an
+  Approver.
+- A local account has its roles set on the Users page instead. It can decide a
+  role stage or a stage that names it, but never an Access group stage.
+- An Approver can also decide any request that is on no chain. Give the role
+  only to people you trust with that.
+- After a change, people have to sign out and in again before they can decide.
+
 ### Checking who can decide
 
 For administrators, the Chains page looks every saved stage up in Omnissa Access
-and shows how many people can decide it. It warns when nobody can, and says why:
-the group does not exist or is empty, none of its members is an Approver or
-Admin, or no group is mapped to the role.
+and shows how many people can decide it. For a role it also names the Access
+group the role comes from and how many people are in it. For an Access group it
+says how many members cannot decide because they lack the role.
+
+It warns when nobody can decide, and says what to fix: no group is linked to the
+role, the linked group is empty or no longer exists, the stage's own group is
+empty, or none of its members is an Approver or Admin. Local accounts are not
+counted, and get no notification.
+
+The **i** beside each stage, and beside the stage type and value when you add
+one, explains the same thing on the page.
 
 ### Saving stages
 
@@ -158,7 +208,7 @@ transaction, then confirms.
   precedent used elsewhere in this tool, so a chain whose stage requirement can
   no longer be satisfied (e.g. an Access group was deleted) is never a dead
   end.
-- A **role** stage: anyone whose session holds that role and may decide requests. Deciding always needs the Admin or Approver role. A `ROLE_VIEWER` or `ROLE_AUDITOR` stage can therefore only be decided by someone who also holds Approver, or by an admin.
+- A **role** stage: anyone whose session holds that role and may decide requests. Deciding always needs the Admin or Approver role. A Viewer or Auditor stage can therefore only be decided by someone who also holds Approver, or by an admin.
 - A **group** stage: anyone resolved, live, as a member of that Access group.
   **Local (non-OIDC) accounts can never satisfy a group stage** — they carry no
   Access group membership to check, so this fails closed for them by design.

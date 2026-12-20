@@ -159,6 +159,12 @@ OMNISSA_ROLE_MAP=05eb7969-…:ADMIN,63173f00-…:APPROVER,4378e8f5-…:AUDITOR
 | `VIEWER` | Read the queue, request details, statistics, rules and the audit trail |
 | `AUDITOR` | The audit trail and its CSV export only — no live queue, no decisions |
 
+There is no list of approvers to fill in here. **Everyone in a mapped group holds
+its role, and an empty group means nobody does.** To make someone an Approver, add
+them to that group in Omnissa Access. An
+[approval chain](approval-chains.md#where-the-approver-role-comes-from) stage set
+to the Approver role uses the same group.
+
 Things that bite in practice:
 
 - **It matches group *ids*, not names.** Renaming a group in Access would
