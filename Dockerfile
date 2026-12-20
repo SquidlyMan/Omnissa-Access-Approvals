@@ -3,7 +3,17 @@ FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 COPY pom.xml mvnw ./
 COPY .mvn .mvn
-RUN chmod +x mvnw && ./mvnw dependency:go-offline -q
+# The wrapper downloads Maven itself and tries once, so one refusal from Maven
+# Central ends the build: on 12 December it answered 429 twice and a plain rerun
+# passed. Maven retries its own downloads, so only the wrapper needs the loop.
+RUN chmod +x mvnw; \
+    for wait in 15 30 60 120 0; do \
+        ./mvnw --version && break; \
+        [ "$wait" -gt 0 ] || { echo "Maven could not be downloaded"; exit 1; }; \
+        echo "Maven download failed; trying again in ${wait}s"; \
+        sleep "$wait"; \
+    done; \
+    ./mvnw dependency:go-offline -q
 COPY src src
 RUN ./mvnw package -DskipTests -q
 

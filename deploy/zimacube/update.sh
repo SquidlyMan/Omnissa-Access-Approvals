@@ -20,7 +20,8 @@
 #   3. Record the current pin and keep a copy of the compose file. A rollback
 #      returns to the last version this host proved, read from last-known-good,
 #      which can differ from the pin.
-#   4. Rewrite the pin, pull, hand the mounted directories to the user the
+#   4. Rewrite the pin, on the image: line and in the .env beside the compose
+#      file when there is one, pull, hand the mounted directories to the user the
 #      target image runs as, recreate. Releases before 1.24.0 ran as root and
 #      later ones run as uid 10001; the directories outlive both, so their
 #      ownership follows whichever image is about to start — on the way up
@@ -220,6 +221,29 @@ align_owner() { # tag
     done
 }
 
+# The same version goes into the .env beside the compose file. While the
+# repository's own compose file owns the container, its image: line reads
+# OMNISSA_IMAGE_TAG from there, and any git reset of the checkout puts that
+# line back. Until 1.25.3 only deploy.sh wrote the variable, so a reset after a
+# console upgrade could quietly bring back an older release at the next recreate.
+# Only an existing .env is touched, and it is copied with its mode and owner,
+# because on some hosts it holds secrets.
+COMPOSE_ENV="$(dirname "$COMPOSE")/.env"
+PREV_ENV_TAG=$(sed -n 's/^OMNISSA_IMAGE_TAG=//p' "$COMPOSE_ENV" 2>/dev/null | tail -n 1)
+pin_env() { # tag, or empty to remove the variable
+    [ -f "$COMPOSE_ENV" ] || return 0
+    if cp -p "$COMPOSE_ENV" "$COMPOSE_ENV.new" && {
+            # awk, not grep -v: it exits 0 when nothing is left to print, and
+            # ends the last line with a newline if the file did not.
+            awk '!/^OMNISSA_IMAGE_TAG=/' "$COMPOSE_ENV" &&
+            { [ -z "$1" ] || printf 'OMNISSA_IMAGE_TAG=%s\n' "$1"; }
+        } > "$COMPOSE_ENV.new" && mv -f "$COMPOSE_ENV.new" "$COMPOSE_ENV"; then
+        return 0
+    fi
+    rm -f "$COMPOSE_ENV.new"
+    log "WARNING: could not write OMNISSA_IMAGE_TAG to $COMPOSE_ENV; a git reset of the checkout could bring back an older version"
+}
+
 pin() { sed -E "s|^([[:space:]]*image:[[:space:]]*$IMAGE:)[^[:space:]\"']+|\1$1|" "$COMPOSE" > "$COMPOSE.new" && mv -f "$COMPOSE.new" "$COMPOSE"; }
 recreate() { # tag
     docker compose -p "$PROJECT" -f "$COMPOSE" pull >/dev/null 2>&1 || return 1
@@ -233,6 +257,9 @@ reported_version() { curl -fsS "$HEALTH_URL/actuator/info" 2>/dev/null | sed -n 
 rollback() { # reason
     log "rolling back to $PREV_TAG: $1"
     pin "$PREV_TAG"
+    # A moving or interpolated pin is not a version. Writing it to .env would
+    # make the variable name itself, so .env goes back to what it said before.
+    if echo "$PREV_TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then pin_env "$PREV_TAG"; else pin_env "$PREV_ENV_TAG"; fi
     # The previous image is still local, so recreate even if the registry has
     # gone away between the pull and now — a failed re-pull must not leave the
     # container down.
@@ -256,6 +283,7 @@ rollback() { # reason
 # ---- 4. pin, pull, recreate ---------------------------------------------------------
 pin "$TARGET"
 grep -q "$IMAGE:$TARGET" "$COMPOSE" || { cp -p "$COMPOSE.pre-update" "$COMPOSE"; result failed "$TARGET" "compose rewrite did not take"; exit 1; }
+pin_env "$TARGET"
 recreate "$TARGET" || rollback "pull or recreate failed"
 
 # ---- 5. prove it -------------------------------------------------------------------------

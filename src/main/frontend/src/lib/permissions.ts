@@ -13,6 +13,9 @@ export type Role = 'ADMIN' | 'APPROVER' | 'VIEWER' | 'AUDITOR'
 /** Shown when the server rejects an action with 403. */
 export const FORBIDDEN_MESSAGE = 'You do not have permission to do that.'
 
+/** Shown when an /api/** call answers 401: the session expired or was ended elsewhere. */
+export const SESSION_ENDED_MESSAGE = 'Your session has ended. Sign in again.'
+
 /**
  * Role names held by the user, ROLE_ prefix stripped. Authorities that are not
  * roles (OIDC_USER, SCOPE_email, …) are ignored, and the legacy ROLE_USER is
