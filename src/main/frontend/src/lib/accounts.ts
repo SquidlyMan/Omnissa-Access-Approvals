@@ -1,5 +1,5 @@
 import { getCsrfToken } from '../utils/csrf'
-import { FORBIDDEN_MESSAGE } from './permissions'
+import { FORBIDDEN_MESSAGE, SESSION_ENDED_MESSAGE } from './permissions'
 import type { Role } from './permissions'
 
 /**
@@ -79,7 +79,7 @@ export async function readAccountError(res: Response): Promise<AccountError> {
     return { message: serverMessage || `Server error ${res.status}`, refused: true }
   }
   if (res.status === 401) {
-    return { message: 'Your session has ended. Sign in again.', refused: false }
+    return { message: SESSION_ENDED_MESSAGE, refused: false }
   }
   if (res.status === 422) {
     // A supplied value is wrong rather than disallowed — e.g. an incorrect

@@ -1,6 +1,6 @@
 ---
 title: "Access Approval Tool for Omnissa"
-subtitle: "Release Notes — v1.25.2 and complete version history"
+subtitle: "Release Notes — v1.25.3 and complete version history"
 author: "Dean Flaming (SquidlyMan)"
 date: "MIT License"
 ---
@@ -60,6 +60,7 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 
 | Version | Theme | First shipped in |
 |---|---|---|
+| **1.25.3** | Security and fixes: Tomcat 11.0.30 and Spring Boot 4.2.1; a Dashboard upgrade survives a `git reset` on a ZimaCube; a wrong password says so; springdoc 3.3.0, React Router 7.18.8 | `v1.25.3` |
 | **1.25.2** | Security and fixes: the callout check counts a tenant saved in the application (⚠ upgrade note); `restore.sh` and `backup.sh --quiesce` stop the real container; Teams gets the expiry card; the bundled Compose files pass all of `.env` | `v1.25.2` |
 | **1.25.1** | Maintenance: swagger-ui 5.36.0 for the API reference page; Maven 3.10.2 for the build; no change in behaviour | `v1.25.1` |
 | **1.25.0** | Platform: Spring Boot 4.2.0 (Spring Framework 7.1.0, Spring Security 7.2.0), springdoc 3.2.1, swagger-ui 5.35.1, React Router 7.18.6, Tailwind CSS 4.3.5; no change in behaviour | `v1.25.0` |
@@ -112,10 +113,46 @@ was backfilled, so versions 1.5.0 through 1.9.1 were written up only after
 | **1.1.0** | Decision webhooks, named attribution | `v1.5.6` |
 | **1.0.0** | Initial public release | `v1.0.0` |
 
-Published images are tagged with the bare version, such as `1.25.2`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
+Published images are tagged with the bare version, such as `1.25.3`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
 
 For everything added since v1.2 grouped by capability rather than by release,
 see the companion **Feature Summary** document.
+
+---
+
+# What's New in Access Approval Tool v1.25.3
+
+A security and fix release. Nothing in the configuration changes. Coming from
+a release before 1.25.2, read the 1.25.2 upgrade note below first. The suite is
+530 tests.
+
+- **Tomcat 11.0.30** (was 11.0.29) fixes 18 issues. Most need clustering,
+  HTTP/2, AJP, WebSocket or WebDAV, and the application uses none of them.
+  Three are in parts it does use: CVE-2026-137115 and CVE-2026-137599, two
+  denial-of-service issues in asynchronous requests that need a sign-in here,
+  and CVE-2026-136767, rated low, request smuggling through a bare line feed.
+  None was tested against the application, so treat the update as recommended.
+- **Spring Boot 4.2.1** (was 4.2.0), with Spring Framework 7.1.1 and Spring
+  Security 7.2.1.
+- **A Dashboard upgrade now survives a `git reset` on a ZimaCube.** The updater
+  wrote the new version only into the compose file. On a ZimaCube that CasaOS
+  has not adopted, a later reset of `src` could bring back an older version at
+  the next recreate. The updater now writes the version to `.env` as well. It
+  is a script on the host, so approving 1.25.3 does not bring it. On a
+  ZimaCube, run
+  `sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>`
+  with the version the Dashboard shows as running. Elsewhere, update the
+  checkout and re-run `sudo sh deploy/updater/install.sh`.
+- **A wrong password on the local sign-in form now says so.** The page went to
+  the Dashboard and came back to an empty form without a message. After too
+  many attempts it now shows the wait message.
+- **Check now and Approve say when your session has ended** and ask you to sign
+  in again. Check now showed "Server error 401".
+- **springdoc 3.3.0** (was 3.2.1) serves the same swagger-ui 5.36.0.
+- **Build and CI:** React Router 7.18.8, TypeScript 7.1.2, Vite 8.4.4,
+  `@types/react` 19.3.4, `docx` 9.18.0, `github/codeql-action` 4.39.7, and an
+  image build that retries the Maven download.
+- Java stays at Temurin 25.0.5.1.
 
 ---
 
@@ -2019,7 +2056,7 @@ Not applicable — initial release.
 
 # Current Known Limitations
 
-These apply to v1.25.2 and are design boundaries rather than defects.
+These apply to v1.25.3 and are design boundaries rather than defects.
 
 - **Single tenant** — one Omnissa Access tenant per deployment.
 - **Embedded file database** — right for proof-of-concept scale; no clustering
@@ -2059,8 +2096,6 @@ Planned work, in the order it is likely to land. No commitment to dates.
 
 ## Fixes
 
-- **Spring Boot 4.2.1** with Spring Security 7.2.1 and Tomcat 11.0.30, in
-  1.25.3.
 - **A short demonstration recording** for the repository landing page.
 
 ## Recently shipped from this list

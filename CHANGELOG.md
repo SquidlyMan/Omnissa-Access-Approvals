@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.3] - 2026-12-20
+
+A security and fix release. It moves Tomcat to 11.0.30, which fixes 18 issues
+in the 11.0.29 that 1.25.2 ships. Nothing in the configuration changes. The
+callout credentials check from 1.25.2 still applies to an install coming from
+an earlier release. The suite is 530 tests.
+
+### Security
+
+- **Tomcat 11.0.30** (was 11.0.29). Most of the 18 issues need clustering,
+  HTTP/2, AJP, WebSocket or WebDAV, and the application uses none of them.
+  Three are in parts it does use. CVE-2026-137115 and CVE-2026-137599 are
+  denial-of-service issues in asynchronous requests, which the live-update
+  stream and the log download use; both need a sign-in. CVE-2026-136767, rated
+  low, is request smuggling through a bare line feed. None was tested against
+  the application, so treat the update as recommended.
+
+### Changed
+
+- **Spring Boot 4.2.1** (was 4.2.0), with Spring Framework 7.1.1 and Spring
+  Security 7.2.1. It manages Tomcat 11.0.30 itself, so the `tomcat.version`
+  override is gone.
+- **springdoc 3.3.0** (was 3.2.1). It ships swagger-ui 5.36.0, the version the
+  API reference page already used, so the separate swagger-ui pin and the
+  `springdoc.swagger-ui.version` setting are gone.
+- **React Router 7.18.8** (was 7.18.7). The frontend build also moves to
+  TypeScript 7.1.2 (was 7.0.2), Vite 8.4.4 (was 8.4.1) and `@types/react`
+  19.3.4 (was 19.3.3).
+- **The image build retries the Maven download.** The Maven wrapper tries once,
+  so one refusal from Maven Central ended the build. On 12 December that
+  happened twice, and a plain rerun passed. The image content is unchanged.
+- `docx` 9.18.0 (was 9.16.0), used only to generate the product brief, and
+  `github/codeql-action` 4.39.7 (was 4.39.5). CI and documents only.
+
+### Fixed
+
+- **A Dashboard upgrade now survives a `git reset` on a ZimaCube.** The updater
+  wrote the new version only into the compose file. On a ZimaCube that CasaOS
+  has not adopted, a later reset of `src` put that line back, and the next
+  recreate could start the older version named in `.env`. The updater now
+  writes the version to the `.env` beside the compose file as well, and puts it
+  back on a rollback. It touches only an existing `.env` and keeps its
+  permissions. The updater is a script on the host, so approving 1.25.3 does
+  not bring it. On a ZimaCube, run `deploy.sh` with the version the Dashboard
+  shows as running. Elsewhere, update the checkout and re-run
+  `sudo sh deploy/updater/install.sh`.
+- **A wrong password on the local sign-in form now says so.** The page treated
+  every answer as a success, went to the Dashboard and came back to an empty
+  form. After too many attempts, it now shows the wait message instead.
+- **Check now and Approve say when your session has ended** and ask you to sign
+  in again. Check now showed "Server error 401".
+
 ### Documentation
 
 - **A ZimaCube refreshes `src` with `deploy.sh <version>`**, using the version
@@ -23,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The restore and backup docs describe the 1.25.2 scripts**, including that
   they are host scripts that arrive with `src`, not with a Dashboard
   approval.
-- **The December community update now covers 1.25.2.**
+- **The December community update now covers 1.25.3.**
 
 ## [1.25.2] - 2026-12-12
 

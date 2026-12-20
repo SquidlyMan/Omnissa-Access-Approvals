@@ -5,8 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springdoc.core.properties.SwaggerUiConfigProperties;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -24,13 +24,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The API reference is served, to a signed-in user only, from the swagger-ui
- * webjar folder that {@code springdoc.swagger-ui.version} names. Without a
+ * webjar folder that springdoc resolves. Without a
  * session it answers with a redirect to the login page: the OpenAPI
  * description maps every endpoint, which is the first thing an automated
- * attacker fetches. springdoc pins that
- * version in its own {@code springdoc.config.properties}, so a {@code pom.xml}
- * override of the webjar without the matching property leaves the page at
- * 404 while {@code /v3/api-docs} keeps working — which is how 1.23.5 shipped.
+ * attacker fetches. When the version springdoc uses and the webjar on the
+ * classpath differ, the page answers 404 while {@code /v3/api-docs} keeps
+ * working — which is how 1.23.5 shipped. Nothing pins either one since 1.25.3;
+ * this guards against the next override.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,8 +48,8 @@ class SwaggerUiServedTest {
     @MockitoBean
     RegistryClient registryClient;
 
-    @Value("${springdoc.swagger-ui.version}")
-    private String configuredVersion;
+    @Autowired
+    private SwaggerUiConfigProperties swaggerUi;
 
     @Test
     @WithMockUser(roles = "VIEWER")
@@ -74,15 +74,15 @@ class SwaggerUiServedTest {
     }
 
     @Test
-    @DisplayName("springdoc.swagger-ui.version names the webjar on the classpath")
+    @DisplayName("springdoc serves the swagger-ui version that is on the classpath")
     void configuredVersionMatchesTheWebjar() throws Exception {
         Properties pom = new Properties();
         try (InputStream in = getClass().getResourceAsStream("/META-INF/maven/org.webjars/swagger-ui/pom.properties")) {
             assertThat(in).as("swagger-ui webjar pom.properties on the classpath").isNotNull();
             pom.load(in);
         }
-        assertThat(configuredVersion)
-                .as("springdoc.swagger-ui.version must match the pinned org.webjars:swagger-ui")
+        assertThat(swaggerUi.getVersion())
+                .as("the swagger-ui version springdoc uses must match the org.webjars:swagger-ui on the classpath")
                 .isEqualTo(pom.getProperty("version"));
     }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { UpdateView } from '../types'
 import { getCsrfToken } from '../utils/csrf'
+import { SESSION_ENDED_MESSAGE } from '../lib/permissions'
 
 /**
  * Update detection and approval (#83) — the always-on surface.
@@ -35,7 +36,7 @@ export default function UpdateBanner({ isAdmin }: { isAdmin: boolean }) {
       const r = await fetch('/api/updates/check', {
         method: 'POST', credentials: 'include', headers: { 'X-XSRF-TOKEN': getCsrfToken() },
       })
-      if (!r.ok) throw new Error(`Server error ${r.status}`)
+      if (!r.ok) throw new Error(r.status === 401 ? SESSION_ENDED_MESSAGE : `Server error ${r.status}`)
       setView(await r.json())
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Check failed')
@@ -223,6 +224,7 @@ function ApproveDialog({ view, onClose, onApproved }: {
         setError(body.error ?? '')
         return
       }
+      if (r.status === 401) throw new Error(SESSION_ENDED_MESSAGE)
       if (!r.ok) throw new Error(body.error ?? `Server error ${r.status}`)
       onApproved(body.view as UpdateView)
     } catch (e) {

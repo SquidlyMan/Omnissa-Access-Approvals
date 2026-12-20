@@ -452,7 +452,8 @@ files in, restarts, and waits up to two minutes for the health check.
   adopted, that line holds the running version. On one it has not adopted,
   the owning file is the one in `src`, and a `git reset` there puts its line
   back to `${OMNISSA_IMAGE_TAG:-latest}`, read from the `.env` beside it,
-  which a Dashboard upgrade does not write. So before restoring there, run
+  which a Dashboard upgrade writes only since 1.25.3. So before restoring
+  there, run
   `sudo sh deploy.sh <version>` with the version the Dashboard shows as
   running, so the compose file and `.env` name the same version. With
   `--db-only`, it starts the same container again. If no compose file owns
@@ -648,8 +649,8 @@ leave a name in the audit trail or the shell history.
 
 The pin lives on the `image:` line of whichever compose file owns the container
 (after CasaOS adoption, its copy). This repository's compose file interpolates
-it from `OMNISSA_IMAGE_TAG` in the adjacent `.env`; `deploy.sh <version>` sets
-both. The registry carries exactly three kinds of tag: `N.N.N`, published once
+it from `OMNISSA_IMAGE_TAG` in the adjacent `.env`; `deploy.sh <version>` and,
+since 1.25.3, the updater set both. The registry carries exactly three kinds of tag: `N.N.N`, published once
 from a `v*` git tag and never moved; `latest`, re-pointed by the same tag so
 it always means the newest release; and a `sha-<commit>` tag from every
 build, which nobody installs from. There is no `N.N` tag to pin to any more.

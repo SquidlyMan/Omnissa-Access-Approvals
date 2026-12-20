@@ -56,12 +56,19 @@ export default function LoginPage() {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-XSRF-TOKEN': getCsrfToken() },
       body: form.toString(),
     })
-    if (res.ok || res.redirected) {
+    // Both outcomes are redirects that fetch follows to a 200 page, so the
+    // status alone cannot tell them apart: a refused sign-in is the one that
+    // ends at /login?error=true.
+    const landed = new URL(res.url, window.location.href)
+    const refused = landed.pathname === '/login' && landed.searchParams.has('error')
+    if (!refused && (res.ok || res.redirected)) {
       window.location.href = '/dashboard'
-    } else {
-      setError(LOGIN_FAILED_MESSAGE)
-      setSubmitting(false)
+      return
     }
+    // Too many attempts answers 429 with its own explanation.
+    const body: { error?: string } | null = res.status === 429 ? await res.json().catch(() => null) : null
+    setError(body?.error || LOGIN_FAILED_MESSAGE)
+    setSubmitting(false)
   }
 
   const showLocalLogin = !authConfig.localLoginDisabled
