@@ -1,10 +1,17 @@
 import { useState, useEffect, useCallback } from 'react'
+import InfoTip from '../components/InfoTip'
+import { roleLabelOf } from '../lib/accounts'
+import { DEFAULT_STAGE_LIMIT, describeStage, STAGE_LIMITS } from '../lib/chains'
+import { formatDuration } from '../utils/duration'
 import { getCsrfToken } from '../utils/csrf'
 import { useAuth } from '../hooks/useAuth'
 import { canAdminister, FORBIDDEN_MESSAGE } from '../lib/permissions'
-import type { ApprovalChain, ApprovalStage } from '../types'
+import type { ApprovalChain, ApprovalStage, StageCheck } from '../types'
 
 const ROLE_OPTIONS = ['ROLE_ADMIN', 'ROLE_APPROVER', 'ROLE_VIEWER', 'ROLE_AUDITOR']
+
+/** Viewer and Auditor never decide requests, so a stage asking for one needs a second role to work. */
+const canDecide = (role: string) => role === 'ROLE_ADMIN' || role === 'ROLE_APPROVER'
 
 // A stage row being edited locally, before "Save Stages" PUTs the whole
 // ordered list — matches the backend's replace-the-list-in-one-call design
@@ -15,6 +22,7 @@ type ApproverType = 'ROLE' | 'GROUP' | 'USER'
 interface DraftStage {
   approverType: ApproverType
   approverValue: string
+  approverLabel?: string | null
 }
 
 /** Same shape the server persists, so a saved list can be compared to the draft. */
@@ -30,8 +38,41 @@ const TYPE_LABELS: Record<ApproverType, string> = {
 
 const VALUE_LABELS: Record<ApproverType, string> = {
   ROLE: 'Role',
-  GROUP: 'Access group id',
+  GROUP: 'Group name in Omnissa Access',
   USER: 'Username or email',
+}
+
+/** The same explanation beside the form and beside each stage, so they cannot disagree. */
+function StageTip({ type, role }: { type: ApproverType; role?: string }) {
+  if (type === 'GROUP') {
+    return (
+      <InfoTip label="About Access group stages">
+        <p>Any member of this Omnissa Access group can decide the stage, if they are also an Approver or Admin in this tool.</p>
+        <p>Being in the group does not make someone an Approver. That comes from the Access group your server maps to the Approver role.</p>
+      </InfoTip>
+    )
+  }
+  if (type === 'USER') {
+    return (
+      <InfoTip label="About specific person stages">
+        <p>Only this person can decide the stage, or any admin. They must be an Approver or Admin in this tool.</p>
+        <p>If they are away, an admin has to step in. A role or a group is safer for a team.</p>
+      </InfoTip>
+    )
+  }
+  const label = role ? roleLabelOf(role) : 'Approver'
+  return (
+    <InfoTip label={`About the ${label} role`}>
+      {role && !canDecide(role)
+        ? <p>{label} alone cannot decide requests. This stage only works for someone who is also an Approver. Choose Approver instead.</p>
+        : <p>Anyone with the {label} role in this tool can decide the stage{label === 'Admin' ? '' : ', and so can any admin'}.</p>}
+      <p>
+        The role comes from an Omnissa Access group. Your server links the two in OMNISSA_ROLE_MAP. To give someone
+        the role, add them to that group in Omnissa Access. They get it the next time they sign in.
+      </p>
+      <p>If that group is empty, nobody has the role.</p>
+    </InfoTip>
+  )
 }
 
 function describeChain(chain: ApprovalChain): string {
@@ -40,10 +81,27 @@ function describeChain(chain: ApprovalChain): string {
   return `Requires sequential approval for ${app}${group}`
 }
 
-function describeStage(stage: DraftStage): string {
-  if (stage.approverType === 'ROLE') return `Anyone with the ${stage.approverValue} role`
-  if (stage.approverType === 'USER') return `${stage.approverValue} specifically`
-  return `Anyone in Access group "${stage.approverValue}"`
+/** How long one stage may wait. Keeps a length set through the API that is not in the list. */
+function LimitSelect({ id, value, onChange, disabled = false }: {
+  id: string
+  value: number | null
+  onChange: (minutes: number | null) => void
+  disabled?: boolean
+}) {
+  return (
+    <select
+      id={id}
+      value={value ?? ''}
+      disabled={disabled}
+      onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))}
+      className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa disabled:opacity-60"
+    >
+      {STAGE_LIMITS.map(l => <option key={l.label} value={l.minutes ?? ''}>{l.label}</option>)}
+      {value != null && !STAGE_LIMITS.some(l => l.minutes === value) && (
+        <option value={value}>{formatDuration(value)}</option>
+      )}
+    </select>
+  )
 }
 
 export default function ChainsPage() {
@@ -69,6 +127,9 @@ export default function ChainsPage() {
   const [name, setName] = useState('')
   const [appPattern, setAppPattern] = useState('')
   const [groupName, setGroupName] = useState('')
+  const [stageLimit, setStageLimit] = useState<number | null>(DEFAULT_STAGE_LIMIT)
+  // Live result per stage for the open chain; null while loading or unknown.
+  const [checks, setChecks] = useState<StageCheck[] | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -100,6 +161,32 @@ export default function ChainsPage() {
     }
   }
 
+  async function changeLimit(chain: ApprovalChain, minutes: number | null) {
+    try {
+      const res = await fetch(`/api/chains/${chain.id}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+        body: JSON.stringify({ ...chain, stageTimeoutMinutes: minutes }),
+      })
+      if (res.status === 403) { setError(FORBIDDEN_MESSAGE); return }
+      if (!res.ok) throw new Error(`Server error ${res.status}`)
+      load()
+    } catch {
+      setError('Failed to change the time limit.')
+    }
+  }
+
+  /** Ask who can decide each saved stage right now. Only admins can fix what it finds. */
+  const checkStages = useCallback((chainId: number) => {
+    setChecks(null)
+    if (!editable) return
+    fetch(`/api/chains/${chainId}/check`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(setChecks)
+      .catch(() => setChecks(null))
+  }, [editable])
+
   async function deleteChain(chain: ApprovalChain) {
     try {
       const res = await fetch(`/api/chains/${chain.id}`, {
@@ -130,6 +217,7 @@ export default function ChainsPage() {
           name: name.trim(),
           appPattern: appPattern.trim() || null,
           groupName: groupName.trim() || null,
+          stageTimeoutMinutes: stageLimit,
         }),
       })
       if (!res.ok) {
@@ -143,6 +231,7 @@ export default function ChainsPage() {
       setName('')
       setAppPattern('')
       setGroupName('')
+      setStageLimit(DEFAULT_STAGE_LIMIT)
       load()
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Request failed')
@@ -168,9 +257,10 @@ export default function ChainsPage() {
       const data: ApprovalStage[] = await res.json()
       const loaded: DraftStage[] = data
         .sort((a, b) => a.stageOrder - b.stageOrder)
-        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue }))
+        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue, approverLabel: s.approverLabel }))
       setDraftStages(loaded)
       setSavedStages(serializeStages(loaded))
+      checkStages(chain.id)
     } catch {
       setStagesError('Failed to load stages.')
       setDraftStages([])
@@ -234,10 +324,11 @@ export default function ChainsPage() {
       const stored: ApprovalStage[] = await res.json()
       const confirmed: DraftStage[] = stored
         .sort((a, b) => a.stageOrder - b.stageOrder)
-        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue }))
+        .map(s => ({ approverType: s.approverType as ApproverType, approverValue: s.approverValue, approverLabel: s.approverLabel }))
       setDraftStages(confirmed)
       setSavedStages(serializeStages(confirmed))
       setStagesSaved(true)
+      checkStages(chainId)
     } catch (err: unknown) {
       setStagesError(err instanceof Error ? err.message : 'Failed to save stages.')
     } finally {
@@ -249,13 +340,15 @@ export default function ChainsPage() {
     <div>
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Approval Chains</h1>
       <p className="text-sm text-gray-500 mb-2 max-w-3xl">
-        A chain requires sequential approval by different stages before a request reaches
-        Omnissa Access — an app that matches a chain's app name / group needs every stage's
-        approval, in order, rather than any one approver deciding it. Rejecting at any stage
-        rejects the whole request immediately.
+        A request that matches a chain's app name or group goes through every stage in order.
+        Each approver sees what the earlier ones chose and can overrule it. The last stage is the
+        final approver, whose choice is the official decision sent to Omnissa Access.
       </p>
       <p className="text-xs text-gray-400 mb-6 max-w-3xl">
-        A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
+        Rejecting at an earlier stage does not end the request; it goes to the next approver.
+        Every approver in a chain must write a message, which is sent to the requester as each
+        stage is decided. Each stage has one owner at a time, and only the owner submits its decision.
+        One person cannot decide two stages of the same request, except an admin. A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
         require sequential human judgment. Each stage requires anyone holding a role, anyone in a
         specific Access group, or one named person; a stage nobody can satisfy makes the chain
         unusable, so a chain with no stages is never matched.
@@ -338,9 +431,21 @@ export default function ChainsPage() {
                         ) : (
                           <ol className="py-3 space-y-2">
                             {draftStages.map((stage, i) => (
-                              <li key={i} className="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-3 py-2">
+                              <li key={i} className="bg-white rounded-lg border border-gray-200 px-3 py-2">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                                 <span className="text-xs font-medium text-gray-400 w-14 shrink-0">Stage {i + 1}</span>
-                                <span className="flex-1 text-sm text-gray-700">{describeStage(stage)}</span>
+                                <span className="flex-1 min-w-[10rem] text-sm text-gray-700">
+                                  {describeStage(stage)}{' '}
+                                  <StageTip type={stage.approverType} role={stage.approverValue} />
+                                </span>
+                                {i === draftStages.length - 1 && (
+                                  <span
+                                    title="This stage's choice is the official decision sent to Omnissa Access"
+                                    className="shrink-0 rounded-full bg-omnissa-light text-omnissa px-2 py-0.5 text-xs font-medium"
+                                  >
+                                    Final decision
+                                  </span>
+                                )}
                                 {editable && (
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
@@ -367,16 +472,51 @@ export default function ChainsPage() {
                                     </button>
                                   </div>
                                 )}
+                              </div>
+                              {/* Only for saved stages: a check describes what the server has. */}
+                              {!dirty && checks && (check => check && (
+                                check.problem
+                                  ? <p className="mt-1 text-xs text-amber-700">⚠ {check.problem}</p>
+                                  : <p className="mt-1 text-xs text-gray-400">
+                                      {check.people === 0 ? 'Admins can decide this stage'
+                                        : `${check.people} ${check.people === 1 ? 'person' : 'people'} can decide this stage, and any admin`}
+                                      {check.note && `. ${check.note}`}
+                                    </p>
+                              ))(checks.find(c => c.stageOrder === i + 1))}
                               </li>
                             ))}
                           </ol>
                         )}
 
+                        <div className="py-3 border-t border-gray-200">
+                          <label className="block text-xs font-medium text-gray-700 mb-1" htmlFor={`limit-${chain.id}`}>
+                            Decline the request if a stage waits longer than
+                          </label>
+                          <LimitSelect
+                            id={`limit-${chain.id}`}
+                            value={chain.stageTimeoutMinutes}
+                            disabled={!editable}
+                            onChange={m => changeLimit(chain, m)}
+                          />
+                          <p className="mt-1 text-xs text-gray-400">
+                            Each stage gets the full time, claimed or not. A change applies at once, so requests that have
+                            already waited longer are declined within minutes.
+                          </p>
+                        </div>
+
                         {editable && (
                           <>
                             <div className="flex flex-wrap items-end gap-3 py-3 border-t border-gray-200">
                               <div>
-                                <label className="block text-xs font-medium text-gray-700 mb-1">Type</label>
+                                <label className="block text-xs font-medium text-gray-700 mb-1">
+                                  Type{' '}
+                                  <InfoTip label="About stage types">
+                                    <p><strong>Role:</strong> everyone who holds a role in this tool, such as Approver.</p>
+                                    <p><strong>Access group:</strong> the members of one Omnissa Access group, such as a team's managers.</p>
+                                    <p><strong>Specific person:</strong> one named person.</p>
+                                    <p>Whichever you choose, only an Approver or Admin in this tool can decide.</p>
+                                  </InfoTip>
+                                </label>
                                 <select
                                   value={newStageType}
                                   onChange={e => {
@@ -393,7 +533,8 @@ export default function ChainsPage() {
                               </div>
                               <div className="flex-1 min-w-[10rem]">
                                 <label className="block text-xs font-medium text-gray-700 mb-1">
-                                  {VALUE_LABELS[newStageType]}
+                                  {VALUE_LABELS[newStageType]}{' '}
+                                  <StageTip type={newStageType} role={newStageValue} />
                                 </label>
                                 {newStageType === 'ROLE' ? (
                                   <select
@@ -401,7 +542,11 @@ export default function ChainsPage() {
                                     onChange={e => setNewStageValue(e.target.value)}
                                     className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                                   >
-                                    {ROLE_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
+                                    {ROLE_OPTIONS.map(r => (
+                                      <option key={r} value={r}>
+                                        {roleLabelOf(r)}{canDecide(r) ? '' : ' (cannot decide on its own)'}
+                                      </option>
+                                    ))}
                                   </select>
                                 ) : (
                                   <input
@@ -409,7 +554,7 @@ export default function ChainsPage() {
                                     value={newStageValue}
                                     onChange={e => setNewStageValue(e.target.value)}
                                     placeholder={newStageType === 'GROUP'
-                                      ? 'Read the id from /api/auth/claims after signing in'
+                                      ? 'The exact name of a group in Omnissa Access, e.g. Office Managers'
                                       : 'Their username or email, as they sign in'}
                                     className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                                   />
@@ -461,9 +606,11 @@ export default function ChainsPage() {
         <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 max-w-2xl">
           <h2 className="font-semibold text-gray-800 mb-4">Add Chain</h2>
           <form onSubmit={addChain} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Chain name <span className="font-normal text-gray-400">(a label for admins)</span>
+                </label>
                 <input
                   type="text"
                   required
@@ -487,20 +634,28 @@ export default function ChainsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Group name <span className="font-normal text-gray-400">(optional)</span>
+                  Requester's Access group <span className="font-normal text-gray-400">(optional)</span>
                 </label>
                 <input
                   type="text"
                   value={groupName}
                   onChange={e => setGroupName(e.target.value)}
+                  placeholder="Exact name in Omnissa Access"
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
                 />
               </div>
             </div>
             <p className="text-xs text-gray-400">
-              At least one of app name pattern / group is required — a chain with neither matches
-              nothing, the same as an empty Auto-Approval Rule.
+              Fill in the app name pattern, the group, or both. The group is the one the requester belongs to in
+              Omnissa Access, not a group of approvers. Approvers are set per stage after you add the chain. A chain
+              with neither matches nothing, the same as an empty Auto-Approval Rule.
             </p>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="new-chain-limit">
+                Decline the request if a stage waits longer than
+              </label>
+              <LimitSelect id="new-chain-limit" value={stageLimit} onChange={setStageLimit} />
+            </div>
 
             {formError && <p className="text-red-600 text-sm">{formError}</p>}
 

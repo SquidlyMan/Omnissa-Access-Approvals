@@ -41,6 +41,14 @@ public class ApprovalChain {
     @Nullable
     private String groupName;
 
+    /**
+     * How long one stage may wait for a decision, in minutes, before the whole
+     * request is declined. Null = no limit, which is what every chain created
+     * before 1.26.0 has.
+     */
+    @Nullable
+    private Integer stageTimeoutMinutes;
+
     public ApprovalChain() {
     }
 
@@ -58,4 +66,7 @@ public class ApprovalChain {
 
     @Nullable public String getGroupName() { return groupName; }
     public void setGroupName(@Nullable String groupName) { this.groupName = groupName; }
+
+    @Nullable public Integer getStageTimeoutMinutes() { return stageTimeoutMinutes; }
+    public void setStageTimeoutMinutes(@Nullable Integer minutes) { this.stageTimeoutMinutes = minutes; }
 }

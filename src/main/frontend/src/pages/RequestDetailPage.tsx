@@ -6,9 +6,11 @@ import ApprovalDialog from '../components/ApprovalDialog'
 import DeleteRequestDialog from '../components/DeleteRequestDialog'
 import RevokeAccessDialog from '../components/RevokeAccessDialog'
 import DelegationPanel from '../components/DelegationPanel'
-import type { CalloutRequest } from '../types'
+import ChainHistory from '../components/ChainHistory'
+import type { CalloutRequest, ChainProgress } from '../types'
 import { requesterLabel } from '../utils/requester'
 import { getCsrfToken } from '../utils/csrf'
+import { formatDuration } from '../utils/duration'
 import { useAuth } from '../hooks/useAuth'
 import { canAdminister, canDecide, FORBIDDEN_MESSAGE } from '../lib/permissions'
 
@@ -20,6 +22,7 @@ export default function RequestDetailPage() {
   // Deleting the local record is admin-only — an approver gets 403 on DELETE.
   const mayDelete = canAdminister(user)
   const [req, setReq] = useState<CalloutRequest | null>(null)
+  const [chain, setChain] = useState<ChainProgress | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [showDialog, setShowDialog] = useState(false)
@@ -91,6 +94,17 @@ export default function RequestDetailPage() {
       .finally(() => setLoading(false))
   }, [requestId])
 
+  // What each approver decided. Null chainId = not on a chain, nothing to show.
+  const chainId = req?.chainId
+  const owner = req?.assignedOwner
+  useEffect(() => {
+    if (chainId == null) { setChain(null); return }
+    fetch(`/api/approvals/requests/${requestId}/chain`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(setChain)
+      .catch(() => setChain(null))
+  }, [requestId, chainId, owner])
+
   if (loading) return <p className="text-sm text-gray-400 py-10 text-center">Loading…</p>
   if (!req) return <p className="text-sm text-red-500 py-10 text-center">{loadError || 'Request not found.'}</p>
 
@@ -149,6 +163,28 @@ export default function RequestDetailPage() {
         {req.notes && <Row label="Notes">{req.notes}</Row>}
       </div>
 
+      {/* Approval chain: every stage, what was decided and what is next. */}
+      {chain && (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-4">
+          <h2 className="px-5 py-3 text-sm font-semibold text-gray-700 border-b border-gray-100">
+            Approval Chain{chain.chainName && <span className="font-normal text-gray-500"> · {chain.chainName}</span>}
+          </h2>
+          <div className="px-5 py-4 bg-gray-50">
+            {req.state === 'pending' && (
+              <p className="text-xs text-gray-500 mb-3">
+                Each approver can overrule the one before. The final approver's choice is the official decision.
+              </p>
+            )}
+            <ChainHistory
+              progress={chain}
+              pending={req.state === 'pending'}
+              owner={req.assignedOwner}
+              assignedAt={req.assignedAt}
+            />
+          </div>
+        </div>
+      )}
+
       {/* User attributes */}
       {Object.keys(req.userAttributes ?? {}).length > 0 && (
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-4">
@@ -163,7 +199,7 @@ export default function RequestDetailPage() {
 
       {/* Ownership and escalation (#51) — pending requests only. */}
       {req.state === 'pending' && mayDecide && (
-        <DelegationPanel request={req} onChanged={setReq} />
+        <DelegationPanel request={req} onChanged={setReq} heldByCaller={chain?.heldByCaller} />
       )}
 
       {/* Action. Deliberately NOT gated on who holds the request: a claim is
@@ -250,8 +286,18 @@ export default function RequestDetailPage() {
         <ApprovalDialog
           requestId={req.requestId}
           resourceName={req.resourceName}
+          chained={req.chainId != null}
           initialDecision={initialDecision}
-          onClose={() => setShowDialog(false)}
+          onClose={() => {
+            setShowDialog(false)
+            // Reviewing a chain stage claims it and Cancel gives it back, so reload.
+            if (req.chainId != null) {
+              setTimeout(() => fetch(`/api/approvals/requests/${requestId}`, { credentials: 'include' })
+                .then(r => (r.ok ? r.json() : null))
+                .then(fresh => { if (fresh) setReq(fresh) })
+                .catch(() => { /* the page keeps what it had */ }), 400)
+            }
+          }}
           onComplete={() => {
             setShowDialog(false)
             navigate('/queue?state=pending')
@@ -301,17 +347,4 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function formatDate(iso: string) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString()
-}
-
-/** Humanize a TTL in minutes: 60 → "1 hour", 1440 → "1 day", etc. */
-function formatDuration(minutes: number): string {
-  if (minutes % 1440 === 0) {
-    const d = minutes / 1440
-    return `${d} day${d === 1 ? '' : 's'}`
-  }
-  if (minutes % 60 === 0) {
-    const h = minutes / 60
-    return `${h} hour${h === 1 ? '' : 's'}`
-  }
-  return `${minutes} min`
 }

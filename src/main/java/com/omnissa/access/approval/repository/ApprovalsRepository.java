@@ -4,9 +4,13 @@ import com.omnissa.access.approval.model.CalloutRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 
 @Repository
@@ -78,6 +82,43 @@ public interface ApprovalsRepository extends JpaRepository<CalloutRequest, Long>
     }
     Integer countByState(String state);
     Integer countByResourceName(String resourceName);
+
+    /**
+     * Move a chained request from one stage to the next, only if it is still
+     * pending at that stage. Returns the number of rows changed, so 0 means
+     * another approver decided it first. Ownership ends with the stage: whoever
+     * claimed it has done their part, and the next stage belongs to others. The
+     * stage's clock and its reminder start again.
+     *
+     * @param owner who the approver's own check saw holding the stage. The
+     *              stage must still be unclaimed or held by them, so someone
+     *              taking it over at that moment wins.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE CalloutRequest c SET c.currentStage = :next, c.assignedOwner = null, "
+            + "c.assignedAt = null, c.stageStartedAt = :now, c.escalationStage = null, c.escalatedAt = null "
+            + "WHERE c.id = :id AND c.state = 'pending' AND COALESCE(c.currentStage, 1) = :current "
+            + "AND (c.assignedOwner IS NULL OR c.assignedOwner = :owner)")
+    int advanceStage(@Param("id") Long id, @Param("current") int current, @Param("next") int next,
+                     @Param("owner") String owner, @Param("now") Date now);
+
+    /** The same conditions as {@link #advanceStage}, for the last stage: 1 when it may still be decided. */
+    @Query("SELECT COUNT(c) FROM CalloutRequest c WHERE c.id = :id AND c.state = 'pending' "
+            + "AND COALESCE(c.currentStage, 1) = :current "
+            + "AND (c.assignedOwner IS NULL OR c.assignedOwner = :owner)")
+    int countAtStage(@Param("id") Long id, @Param("current") int current, @Param("owner") String owner);
+
+    /**
+     * Start the stage clock for chained requests that have none, because they
+     * entered their chain before 1.26.0. Counting from their arrival instead
+     * would decline them the moment a time limit is set.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("UPDATE CalloutRequest c SET c.stageStartedAt = :now WHERE c.state = 'pending' "
+            + "AND c.chainId IS NOT NULL AND c.stageStartedAt IS NULL")
+    int startMissingStageClocks(@Param("now") Date now);
 
     @Query("SELECT DISTINCT c.resourceName FROM CalloutRequest c")
     List<String> findDistinctResourceNames();

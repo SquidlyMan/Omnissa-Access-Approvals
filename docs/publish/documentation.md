@@ -2,7 +2,7 @@
 title: "Access Approval Tool for Omnissa"
 subtitle: "Complete Documentation — Features, Deployment, Configuration, and Proof-of-Concept Walkthrough"
 author: "Dean Flaming (SquidlyMan)"
-date: "Version 1.25.3 • MIT License"
+date: "Version 1.26.0 • MIT License"
 ---
 
 ![](assets/logo.png){.logo width="0.52in"}
@@ -177,6 +177,10 @@ Configure with `OMNISSA_ROLE_MAP` as comma-separated `<groupId>:<ROLE>` pairs.
 Sign in and open `/api/auth/claims` to read your tenant's group ids paired with
 their display names.
 
+There is no list of approvers to fill in here. Everyone in a mapped group holds
+its role, and an empty group means nobody does. To make someone an Approver, add
+them to that group in Omnissa Access.
+
 Points that matter in practice:
 
 - **Matching is on group *ids*, not names.** Renaming a group in Access would
@@ -270,22 +274,46 @@ the usual case — expires every one of them.*
 ### 2.7 Approval Chains
 
 The Chains page manages **multi-stage approval chains**. Only administrators can change a chain; Approvers and Viewers can read them. A request matching a chain's application-name pattern and/or Access group needs
-sequential approval from every one of the chain's stages, in order, rather than
-any one approver deciding it outright.
+a decision from every one of the chain's stages, in order, rather than any one
+approver deciding it outright.
+
+- **Each approver overrules the one before.** The review dialog shows what every
+  earlier approver chose, with the access duration, whether the user may request
+  again, and the message. It starts from those settings, and any of them can be
+  changed.
+- **The final approver makes the official decision.** Only the last stage's
+  choice and settings are sent to Omnissa Access. Rejecting at an earlier stage
+  does not end the request; it goes to the next approver.
+- **Every approver must write a message**, up to 255 characters. It goes to the
+  requester as each stage is decided, by e-mail and as a Hub Notification where
+  available, marked as not final and without naming the approver. If neither can
+  be delivered, the approver is told. Outside a chain the message is optional.
 
 - A matched request is exempt from Auto-Approval Rules — a chain exists
   specifically to require sequential human judgment, so an auto-rule is never
   allowed to auto-decide it on arrival.
-- Each stage requires **anyone holding a role** (Admin, Approver, Viewer or
-  Auditor), **anyone in a specific Access group** (the same group-id format
-  used by `OMNISSA_ROLE_MAP`), or **one named person** — matched against the
+- Each stage requires **anyone holding a role** (normally Approver or Admin),
+  **anyone in a specific Access group** (its exact name in Omnissa
+  Access, or its ID), or **one named person** — matched against the
   acting session's own identity, which unlike a group stage also works for
   local accounts. A named-person stage is the narrowest, and so the only one
   that becomes undecidable when that person leaves; the administrator override
   is what keeps that from being a dead end.
-- Approving a non-final stage never contacts Omnissa Access; the request stays
-  pending and advances to the next stage. Rejecting at any stage rejects the
-  whole request immediately.
+- **The Approver role comes from an Access group**, the one that
+  `OMNISSA_ROLE_MAP` links to `APPROVER`. A stage set to Approver means everyone
+  in that group, and nobody if it is empty. Members of any other group, such as
+  Office Managers, also need the Approver or Admin role before they can decide
+  a stage set to their group. Being in the group does not give them the role.
+- The request stays pending until the last stage is decided. The request page
+  lists every stage, and the queue marks the request **Chain · stage N**.
+- **Each stage has one owner, and only the owner can submit.** Opening the
+  review claims the stage and Cancel gives it back. Anyone who may decide the
+  stage can take it over, so an absent owner never blocks a request.
+- **One person cannot decide two stages** of the same request, except an admin.
+- **A stage that waits too long declines the whole request**, if the chain has a
+  time limit. New chains start at 3 days. The requester is told why and may
+  request again, and the reason is kept on the request page and in the audit
+  trail.
 - Administrators may always decide any stage of any chain — the same
   break-glass precedent used elsewhere in the tool, so a chain whose stage
   requirement can no longer be satisfied (e.g. a deleted Access group) is never
@@ -296,20 +324,30 @@ any one approver deciding it outright.
   advance — informational only; every decision still happens by signing in to
   the tool, never from a notification action button.
 
-**Not yet supported:** a per-stage timeout or escalation independent of the
-whole-request expiry rule.
+If an expiry rule has an escalation interval, each stage gets its own reminder,
+sent to that stage's approvers. For administrators, the Chains page shows how
+many people can decide each stage, names the Access group behind a role, and
+says what to fix when nobody can decide.
 
 Every chain decision appears in the audit trail — `chain-matched` when a
-request is routed into a chain, `stage-approved` for each stage along the way,
-and the final stage's decision recorded exactly like any other approval or
-rejection.
+request is routed into a chain, `stage-approved` or `stage-rejected` for each
+stage before the last with its settings and message, `stage-timed-out` when a
+stage ran out of time, and the final stage's
+decision recorded like any other approval or rejection.
 
 ![](assets/approval-chains.png)
 
 *Figure 13 — the Chains page. A chain is named and scoped by application-name
 pattern and/or Access group; its stages are then added in order, each requiring
-a role, an Access group, or one named person. At least one match criterion is
-required, because a chain with neither would match nothing.*
+a role, an Access group, or one named person. Each saved stage shows how many
+people can decide it, the last one is marked as the final decision, and the time
+limit declines a request that waits too long at one stage. At least one match
+criterion is required, because a chain with neither would match nothing.*
+
+![](assets/chain-review.png){width="3.6in"}
+
+*What the final approver sees: every earlier choice with its settings and
+message, who holds the stage, and when the request is declined.*
 
 ![](assets/chains-unsaved.png)
 
@@ -1105,6 +1143,7 @@ A complete demonstration takes roughly thirty minutes on a fresh tenant.
 | Requests never appear in the queue | Confirm the URI ends in `/api/approvals/new` and Basic-auth values match both sides. Behind a UAG, keep Identity Bridging **off** for that path — the callout carries no user identity |
 | Requests missing, Access thinks they are pending | Use **Pull from Access** on the queue. `/api/health/deps` reports `DEGRADED` for this automatically |
 | Every user is a Viewer | The OIDC client is missing the **`group`** scope, or `OMNISSA_ROLE_MAP` uses group *names* instead of ids |
+| The Chains page says nobody is an Approver | The Access group that `OMNISSA_ROLE_MAP` links to `APPROVER` is empty, is missing, or was never linked. Add people to that group in Omnissa Access. They sign out and in again before they can decide |
 | Role change had no effect | Roles come from the token — the user must sign out and back in |
 | OIDC login fails | Issuer must be `https://<tenant>/SAAS/auth` exactly; redirect URI must match exactly |
 | Sign-in ends on a *Whitelabel Error Page* at `/apple-touch-icon-precomposed.png?continue` | Fixed in 1.23.3 — a browser's own icon probe had been saved as the post-login destination. On an older version, sign in again; the replay consumed it |
@@ -1123,9 +1162,8 @@ A complete demonstration takes roughly thirty minutes on a fresh tenant.
 - **H2 file database:** perfect for POC scale; no clustering or external-database
   option.
 - **Not a full ITSM system:** multi-stage approval chains (§2.7) and
-  ownership/escalation (§2.8) exist, but escalation is a single stage on the
-  expiry rule — there is no per-stage SLA inside a chain, and no email
-  escalation.
+  ownership/escalation (§2.8) exist. A chain stage has its own reminder and time
+  limit, but there is no second reminder and no email escalation.
 - **Slack and Teams are notification channels, not decision surfaces** — every
   decision is made in the tool's own UI after sign-in.
 - **Teams delivery cannot be confirmed:** Power Automate returns `202 Accepted`,

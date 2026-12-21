@@ -8,12 +8,14 @@ import com.omnissa.access.approval.model.AutoRule;
 import com.omnissa.access.approval.model.CalloutOperation;
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.CalloutResponse;
+import com.omnissa.access.approval.model.ChainDecision;
 import com.omnissa.access.approval.model.DecisionOutcome;
 import com.omnissa.access.approval.model.DecisionRequest;
 import com.omnissa.access.approval.model.Mappings;
 import com.omnissa.access.approval.service.ApprovalChainService;
 import com.omnissa.access.approval.util.Csv;
 import com.omnissa.access.approval.repository.ApprovalsRepository;
+import com.omnissa.access.approval.service.ApprovalStepService;
 import com.omnissa.access.approval.util.AuditService;
 import com.omnissa.access.approval.util.CustomContentTypes;
 import com.omnissa.access.approval.util.MailNotification;
@@ -74,6 +76,9 @@ public class ApprovalController {
 
     @Autowired
     ApprovalChainService approvalChainService;
+
+    @Autowired
+    ApprovalStepService approvalStepService;
 
     @Autowired
     com.omnissa.access.approval.service.DelegationService delegationService;
@@ -152,6 +157,29 @@ public class ApprovalController {
     }
 
     /**
+     * What earlier approvers in the request's approval chain decided, with
+     * their settings and messages, and which stage is next. 404 when the
+     * request is not on a chain.
+     *
+     * @param eligibility also say whether the caller may decide the current
+     *                    stage. Off by default: for an Access group stage the
+     *                    answer needs a live directory lookup.
+     */
+    @GetMapping("/requests/{requestId}/chain")
+    public ResponseEntity<?> getChainProgress(@PathVariable String requestId,
+                                              @RequestParam(defaultValue = "false") boolean eligibility,
+                                              Authentication authentication) {
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        if (request == null || request.getChainId() == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", "This request is not on an approval chain."));
+        }
+        String reason = eligibility ? approvalChainService.ineligibilityReason(request, authentication) : null;
+        return ResponseEntity.ok(approvalChainService.progress(
+                request, approvalStepService.stepsFor(requestId), authentication, reason));
+    }
+
+    /**
      * Permanently delete a request's LOCAL record from the approval tool. This
      * is an administrative cleanup for stale/orphaned entries (e.g. a request
      * Omnissa Access has already closed but the tool still shows) — it does NOT
@@ -194,6 +222,7 @@ public class ApprovalController {
         auditService.recordFor("request-deleted", request, detail);
         logger.warn("LOCAL REQUEST DELETED by {}: requestId={} resourceName={} state={} operation={}",
                 admin, requestId, request.getResourceName(), request.getState(), request.getOperation());
+        approvalStepService.forget(requestId);
         approvalsRepository.delete(request);
         sseController.publishQueueUpdate("queue-updated");
         return ResponseEntity.ok(Map.of("deleted", true, "requestId", requestId));
@@ -324,6 +353,7 @@ public class ApprovalController {
             }
             calloutRequest.setChainId(chain.getId());
             calloutRequest.setCurrentStage(1);
+            calloutRequest.setStageStartedAt(new Date());
             approvalsRepository.save(calloutRequest);
             List<ApprovalStage> stages = approvalChainService.stagesFor(chain.getId());
             logger.info("Approval chain #{} ('{}') matched requestId={} — stage 1 of {}",
@@ -451,15 +481,56 @@ public class ApprovalController {
      * <p>All three are <strong>advisory</strong>: they change who the queue
      * shows as holding a request, never who may decide it. A claimed request
      * is still decidable by any approver — see {@code DelegationService}.
+     *
+     * <p>On an approval chain only someone who may decide the current stage can
+     * hold it, and only the holder submits its decision.
      */
     @PostMapping("/requests/{requestId}/claim")
-    public ResponseEntity<?> claimRequest(@PathVariable String requestId) {
+    public ResponseEntity<?> claimRequest(@PathVariable String requestId, Authentication authentication) {
+        ResponseEntity<?> refused = refuseIneligible(requestId, authentication);
+        if (refused != null) {
+            return refused;
+        }
         var result = delegationService.claim(requestId, auditService.currentAdmin());
         return delegationResponse(result);
     }
 
+    /** Take a chain stage from its owner. Anyone who may decide the stage can. */
+    @PostMapping("/requests/{requestId}/take-over")
+    public ResponseEntity<?> takeOverRequest(@PathVariable String requestId, Authentication authentication) {
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        if (request != null && request.getChainId() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    "Only a request on an approval chain can be taken over. Any approver can decide this one."));
+        }
+        ResponseEntity<?> refused = refuseIneligible(requestId, authentication);
+        return refused != null ? refused
+                : delegationResponse(delegationService.takeOver(requestId, auditService.currentAdmin()));
+    }
+
+    /** 403 when the request is on a chain and the caller may not decide its current stage; otherwise null. */
+    private ResponseEntity<?> refuseIneligible(String requestId, Authentication authentication) {
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        String reason = request == null ? null : approvalChainService.ineligibilityReason(request, authentication);
+        return reason == null ? null
+                : ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", reason));
+    }
+
+    /**
+     * @param mine release only a claim the caller holds. The review dialog uses
+     *             it on Cancel, so that closing it cannot end the claim of
+     *             someone who took the stage over in the meantime.
+     */
     @PostMapping("/requests/{requestId}/release")
-    public ResponseEntity<?> releaseRequest(@PathVariable String requestId) {
+    public ResponseEntity<?> releaseRequest(@PathVariable String requestId,
+                                            @RequestParam(defaultValue = "false") boolean mine,
+                                            Authentication authentication) {
+        if (mine) {
+            CalloutRequest held = approvalsRepository.findByRequestId(requestId);
+            if (held == null || !approvalChainService.isHeldBy(held, authentication)) {
+                return ResponseEntity.ok(Map.of("outcome", "ok", "message", "Not held by you."));
+            }
+        }
         var result = delegationService.release(requestId, auditService.currentAdmin());
         return delegationResponse(result);
     }
@@ -467,7 +538,14 @@ public class ApprovalController {
     @PostMapping("/requests/{requestId}/assign")
     public ResponseEntity<?> assignRequest(@PathVariable String requestId,
                                            @RequestBody Map<String, String> body) {
-        var result = delegationService.assign(requestId, body.get("assignee"), auditService.currentAdmin());
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        String assignee = body.get("assignee");
+        if (request != null && request.getChainId() != null && assignee != null && !assignee.isBlank()
+                && !approvalChainService.canBeAssigned(request, assignee)) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    assignee + " can't decide this stage, so it can't be assigned to them."));
+        }
+        var result = delegationService.assign(requestId, assignee, auditService.currentAdmin());
         return delegationResponse(result);
     }
 
@@ -493,10 +571,16 @@ public class ApprovalController {
      * Access via the groups already mapped to APPROVER/ADMIN in
      * {@code OMNISSA_ROLE_MAP}. There is deliberately no separate approver
      * list to maintain.
+     *
+     * @param requestId optional: for a request on an approval chain, only the
+     *                  people who can decide its current stage
      */
     @GetMapping("/approvers")
-    public ResponseEntity<?> listApprovers() {
-        return ResponseEntity.ok(approverDirectory.escalationRecipients().stream()
+    public ResponseEntity<?> listApprovers(@RequestParam(required = false) String requestId) {
+        CalloutRequest request = requestId == null ? null : approvalsRepository.findByRequestId(requestId);
+        List<com.omnissa.access.approval.model.GroupMember> people = request != null && request.getChainId() != null
+                ? approvalChainService.peopleForCurrentStage(request) : approverDirectory.escalationRecipients();
+        return ResponseEntity.ok(people.stream()
                 .map(m -> {
                     Map<String, String> entry = new java.util.LinkedHashMap<>();
                     entry.put("identity", m.email() != null ? m.email()
@@ -547,6 +631,12 @@ public class ApprovalController {
                         decision.getRequestId(), auditService.currentAdmin(), reason);
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", reason));
             }
+            if (existingRequest.getChainId() != null) {
+                String held = approvalChainService.ownershipProblem(existingRequest, authentication);
+                return held != null
+                        ? ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", held))
+                        : decideChainStage(existingRequest, decision);
+            }
         }
         try {
             DecisionOutcome outcome = decisionService.decide(decision.getRequestId(), decision.isApproved(),
@@ -562,6 +652,28 @@ public class ApprovalController {
             logger.error("Error processing approval response", e);
         }
         return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    /** One stage of an approval chain. The message is required here and optional everywhere else. */
+    private ResponseEntity<?> decideChainStage(CalloutRequest request, DecisionRequest decision) {
+        try {
+            ChainDecision result = decisionService.decideChained(request, decision.isApproved(),
+                    decision.getMessage(), decision.getTtlMinutes(), decision.getReRequestable(),
+                    decision.getStage(), auditService.currentAdmin());
+            if (result.outcome() == DecisionOutcome.STAGE_CHANGED) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
+                        "This stage was decided, taken over or timed out after you opened it. Nothing was "
+                                + "submitted. Close this and open the request again to see what happened."));
+            }
+            return ResponseEntity.ok(Map.of("outcome", result.outcome().name().toLowerCase(),
+                    "requesterNotified", result.requesterNotified()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Error deciding a chain stage for requestId={}", request.getRequestId(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error",
+                    "The decision could not be processed. Open the request again to see its current state."));
+        }
     }
 
     @DeleteMapping("/remote")

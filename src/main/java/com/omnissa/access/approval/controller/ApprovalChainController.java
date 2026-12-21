@@ -2,6 +2,7 @@ package com.omnissa.access.approval.controller;
 
 import com.omnissa.access.approval.model.ApprovalChain;
 import com.omnissa.access.approval.model.ApprovalStage;
+import com.omnissa.access.approval.model.GroupLookup;
 import com.omnissa.access.approval.repository.ApprovalChainRepository;
 import com.omnissa.access.approval.repository.ApprovalStageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,9 +16,8 @@ import java.util.List;
  * CRUD API for approval chains (#53). Authenticated by default — intentionally
  * NOT in the security permitAll list, mirroring {@link RulesController}.
  *
- * <p>API-only in this slice: no admin UI page exists yet for authoring a
- * chain. See #53's handoff brief for why that's a deliberate, separate piece
- * of work rather than an oversight.
+ * <p>Stages that name an Access group are checked against the tenant when they
+ * are saved, and stored by the group's id so that renaming it changes nothing.
  */
 @RestController
 @RequestMapping("/api/chains")
@@ -28,6 +28,12 @@ public class ApprovalChainController {
 
     @Autowired
     ApprovalStageRepository stageRepository;
+
+    @Autowired
+    com.omnissa.access.approval.service.AccessGroupService accessGroupService;
+
+    @Autowired
+    com.omnissa.access.approval.service.ApprovalChainService approvalChainService;
 
     @GetMapping
     public ResponseEntity<List<ApprovalChain>> listChains() {
@@ -100,6 +106,9 @@ public class ApprovalChainController {
         }
         for (ApprovalStage stage : stages) {
             String error = validateStage(stage);
+            if (error == null) {
+                error = resolveGroup(stage);
+            }
             if (error != null) {
                 return ResponseEntity.badRequest().body(Collections.singletonMap("error", error));
             }
@@ -115,7 +124,52 @@ public class ApprovalChainController {
         return ResponseEntity.ok(stageRepository.findByChainIdOrderByStageOrderAsc(id));
     }
 
+    /**
+     * Who can decide each stage right now, looked up live in Access, and what
+     * is wrong with the stages nobody can.
+     */
+    @GetMapping("/{id}/check")
+    public ResponseEntity<?> checkStages(@PathVariable Long id) {
+        if (!chainRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(approvalChainService.checkStages(id));
+    }
+
+    /**
+     * Find the Access group a stage names and keep its id and its name.
+     * Returns what is wrong, or null. When Access cannot be asked, the stage is
+     * kept as typed and looked up again each time it is used.
+     */
+    private String resolveGroup(ApprovalStage stage) {
+        stage.setApproverLabel(null);
+        stage.setApproverValue(stage.getApproverValue().trim());
+        if (!"GROUP".equalsIgnoreCase(stage.getApproverType())) {
+            return null;
+        }
+        String typed = stage.getApproverValue();
+        GroupLookup group = accessGroupService.lookup(typed);
+        return switch (group.status()) {
+            case FOUND -> {
+                stage.setApproverValue(group.id());
+                stage.setApproverLabel(group.name());
+                yield null;
+            }
+            case NOT_FOUND -> "Omnissa Access has no group called \"" + typed + "\". Nothing was saved. Enter the "
+                    + "name of a group that exists in Omnissa Access, exactly as it is written there, or its ID.";
+            case AMBIGUOUS -> "Omnissa Access has more than one group called \"" + typed + "\". Nothing was saved. "
+                    + "Enter the group's ID instead.";
+            case UNREACHABLE -> null;
+        };
+    }
+
     private String validate(ApprovalChain chain) {
+        Integer limit = chain.getStageTimeoutMinutes();
+        if (limit != null && limit == 0) {
+            chain.setStageTimeoutMinutes(null);
+        } else if (limit != null && (limit < 5 || limit > 525_600)) {
+            return "stageTimeoutMinutes must be between 5 minutes and 365 days, or empty for no limit";
+        }
         if (chain.getName() == null || chain.getName().isBlank()) {
             return "name must not be blank";
         }

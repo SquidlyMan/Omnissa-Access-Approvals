@@ -22,12 +22,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A chained (#53) approval that isn't the chain's final stage must never
- * reach Access — it advances {@code currentStage} locally instead. A reject
- * at any stage, and an approval of the final stage, must fall straight
- * through to the ordinary delivery path unchanged.
+ * A chained (#53) decision before the chain's final stage must never reach
+ * Access, whether it approves or rejects — it is recorded and the next stage
+ * decides. Only the final stage goes through the ordinary delivery path.
+ * {@code ChainDecisionFlowTest} covers the same rules through the endpoints.
  */
 class DecisionServiceStageAdvanceTest {
+
+    private final ApprovalStepService stepService = mock(ApprovalStepService.class);
 
     private static CalloutRequest pendingChainedRequest(int currentStage) {
         CalloutRequest request = new CalloutRequest(CalloutOperation.activation, "req-1", "uuid-1",
@@ -55,6 +57,9 @@ class DecisionServiceStageAdvanceTest {
         ReflectionTestUtils.setField(service, "approvalsInterface", approvalsInterface);
         ReflectionTestUtils.setField(service, "auditService", auditService);
         ReflectionTestUtils.setField(service, "sseController", mock(SseController.class));
+        ReflectionTestUtils.setField(service, "approvalStepService", stepService);
+        when(stepService.stillAtStage(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
+        ReflectionTestUtils.setField(service, "requesterNotificationService", mock(RequesterNotificationService.class));
         return service;
     }
 
@@ -68,17 +73,17 @@ class DecisionServiceStageAdvanceTest {
         CalloutRequest request = pendingChainedRequest(1);
         when(repository.findByRequestId("req-1")).thenReturn(request);
         when(chainService.stagesFor(1L)).thenReturn(List.of(stage(1), stage(2), stage(3)));
+        when(stepService.recordAndAdvance(any(), any())).thenReturn(true);
 
         DecisionOutcome outcome = newService(repository, chainService, approvalsInterface, auditService)
                 .decide("req-1", true, "looks fine", null, null, "alice");
 
         assertThat(outcome).isEqualTo(DecisionOutcome.STAGE_ADVANCED);
-        assertThat(request.getCurrentStage()).isEqualTo(2);
         assertThat(request.getState())
                 .as("state stays pending through a chain so it remains visible in the existing queue view")
                 .isEqualTo("pending");
         verify(approvalsInterface, never()).requestResponse(any());
-        verify(repository).save(request);
+        verify(stepService).recordAndAdvance(any(), any());
     }
 
     @Test
@@ -101,10 +106,11 @@ class DecisionServiceStageAdvanceTest {
                 .as("the final stage's approval must not advance past the last stage")
                 .isEqualTo(3);
         verify(approvalsInterface).requestResponse(any());
+        verify(stepService, never()).saveQuietly(any());
     }
 
     @Test
-    void rejectingAnyStageDeliversToAccessImmediatelyRatherThanAdvancing() {
+    void rejectingANonFinalStageAdvancesToo() {
         ApprovalsRepository repository = mock(ApprovalsRepository.class);
         ApprovalChainService chainService = mock(ApprovalChainService.class);
         ApprovalsInterface approvalsInterface = mock(ApprovalsInterface.class);
@@ -112,14 +118,14 @@ class DecisionServiceStageAdvanceTest {
 
         CalloutRequest request = pendingChainedRequest(1);
         when(repository.findByRequestId("req-1")).thenReturn(request);
-        when(approvalsInterface.requestResponse(any())).thenReturn(DecisionOutcome.UNREACHABLE);
+        when(chainService.stagesFor(1L)).thenReturn(List.of(stage(1), stage(2), stage(3)));
+        when(stepService.recordAndAdvance(any(), any())).thenReturn(true);
 
         DecisionOutcome outcome = newService(repository, chainService, approvalsInterface, auditService)
-                .decide("req-1", false, "no", null, null, "dave");
+                .decide("req-1", false, "no", null, false, "dave");
 
-        assertThat(outcome).isEqualTo(DecisionOutcome.UNREACHABLE);
-        verify(approvalsInterface).requestResponse(any());
-        verify(chainService, never()).stagesFor(any());
+        assertThat(outcome).isEqualTo(DecisionOutcome.STAGE_ADVANCED);
+        verify(approvalsInterface, never()).requestResponse(any());
     }
 
     @Test

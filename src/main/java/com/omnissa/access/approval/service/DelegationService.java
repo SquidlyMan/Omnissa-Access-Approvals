@@ -23,6 +23,11 @@ import java.util.Date;
  * Omnissa Access has never heard of, which is the shape of the approver-map
  * feature this project already removed once for failing open.
  *
+ * <p>An approval chain is the one exception. Since 1.26.0 only the owner of a
+ * stage submits its decision, so everyone can see who is on it. It still cannot
+ * trap a request: anyone who may decide the stage can {@link #takeOver} from an
+ * owner who went quiet, at once and without asking.
+ *
  * <p>Release is deliberately unrestricted for the same reason: the
  * alternative is a request welded to someone who has left.
  */
@@ -66,6 +71,26 @@ public class DelegationService {
         }
         return apply(request, actor, actor, "request-claimed",
                 "Claimed by " + actor);
+    }
+
+    /**
+     * Take a chain stage from whoever holds it. The caller must already have
+     * been checked against the stage.
+     */
+    public Result takeOver(String requestId, String actor) {
+        CalloutRequest request = approvalsRepository.findByRequestId(requestId);
+        Result guard = guardPending(request);
+        if (guard != null) {
+            return guard;
+        }
+        String owner = request.getAssignedOwner();
+        if (owner == null || owner.isBlank()) {
+            return claim(requestId, actor);
+        }
+        long heldMinutes = request.getAssignedAt() == null ? 0
+                : Duration.between(request.getAssignedAt().toInstant(), Instant.now()).toMinutes();
+        return apply(request, actor, actor, "request-claimed", "Taken over by " + actor + " from " + owner
+                + ", who had held it for " + WebhookNotifier.humanDuration((int) heldMinutes));
     }
 
     /**

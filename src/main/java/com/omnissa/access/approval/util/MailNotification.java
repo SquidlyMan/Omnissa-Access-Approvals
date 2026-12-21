@@ -1,5 +1,6 @@
 package com.omnissa.access.approval.util;
 
+import com.omnissa.access.approval.model.ApprovalStep;
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.repository.ApprovalsRepository;
 import freemarker.template.Configuration;
@@ -64,21 +65,61 @@ public class MailNotification {
     @Value("${spring.mail.from:no-reply@example.com}")
     private String fromAddress;
 
-    public void sendEmailNotification(String requestId, boolean approved) {
+    /** The decision e-mail. Returns whether the mail server accepted it. */
+    public boolean sendEmailNotification(String requestId, boolean approved) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null) {
             logger.warn("No e-mail sent for requestId={}: mail is not configured. Set "
                     + "spring.mail.host (SPRING_MAIL_HOST) to notify requesters of decisions.",
                     requestId);
-            return;
+            return false;
         }
         CalloutRequest calloutRequest = approvalsRepository.findByRequestId(requestId);
         String template = approved ? "approved.ftl" : "denied.ftl";
         MimeMessagePreparator preparator = getMessagePreparator(calloutRequest, template);
         try {
             sender.send(preparator);
+            return true;
         } catch (MailException e) {
             logger.error("Failed to send email notification for requestId={}", requestId, e);
+            return false;
+        }
+    }
+
+    /**
+     * An approver's message from a stage before the last one of an approval
+     * chain. The template says the decision is not final and does not name the
+     * approver. Returns whether the mail server accepted it.
+     */
+    public boolean sendStageNotification(CalloutRequest request, ApprovalStep step) {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null) {
+            logger.warn("No e-mail sent for stage {} of requestId={}: mail is not configured. Set "
+                            + "spring.mail.host (SPRING_MAIL_HOST) to send requesters the approvers' messages.",
+                    step.getStageNumber(), request.getRequestId());
+            return false;
+        }
+        String to = getMail(request);
+        if (to == null) {
+            logger.warn("No e-mail sent for stage {} of requestId={}: the request carries no single "
+                    + "e-mail address", step.getStageNumber(), request.getRequestId());
+            return false;
+        }
+        try {
+            sender.send((MimeMessage mimeMessage) -> {
+                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true);
+                helper.setSubject("Your Omnissa Access Application Request: stage " + step.getStageNumber()
+                        + " of " + step.getStageCount());
+                helper.setFrom(fromAddress);
+                helper.setTo(to);
+                helper.setText(getMailTemplateContent(Map.of("request", request, "step", step),
+                        "chain-stage.ftl"), true);
+            });
+            return true;
+        } catch (MailException e) {
+            logger.error("Failed to send the stage {} e-mail for requestId={}",
+                    step.getStageNumber(), request.getRequestId(), e);
+            return false;
         }
     }
 

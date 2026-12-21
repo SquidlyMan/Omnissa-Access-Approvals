@@ -4,8 +4,11 @@ import com.omnissa.access.approval.model.ApprovalChain;
 import com.omnissa.access.approval.model.ApprovalStage;
 import com.omnissa.access.approval.model.CalloutOperation;
 import com.omnissa.access.approval.model.CalloutRequest;
+import com.omnissa.access.approval.model.GroupLookup;
 import com.omnissa.access.approval.model.GroupMember;
 import com.omnissa.access.approval.model.HubNotificationOutcome;
+import com.omnissa.access.approval.model.StageCheck;
+import com.omnissa.access.approval.model.security.AuthorityName;
 import com.omnissa.access.approval.repository.ApprovalChainRepository;
 import com.omnissa.access.approval.repository.ApprovalStageRepository;
 import com.omnissa.access.approval.util.RuleEngine;
@@ -43,6 +46,7 @@ class ApprovalChainServiceTest {
     private final ApprovalStageRepository stageRepository = mock(ApprovalStageRepository.class);
     private final AccessGroupService accessGroupService = mock(AccessGroupService.class);
     private final HubNotificationService hubNotificationService = mock(HubNotificationService.class);
+    private final ApproverDirectoryService approverDirectory = mock(ApproverDirectoryService.class);
     private final ApprovalChainService service = new ApprovalChainService();
 
     {
@@ -52,6 +56,8 @@ class ApprovalChainServiceTest {
         ReflectionTestUtils.setField(service, "accessGroupService", accessGroupService);
         ReflectionTestUtils.setField(service, "hubNotificationService", hubNotificationService);
         ReflectionTestUtils.setField(service, "appBaseUrl", "https://approvals.example.com");
+        ReflectionTestUtils.setField(service, "approverDirectory", approverDirectory);
+        ReflectionTestUtils.setField(service, "approvalStepService", mock(ApprovalStepService.class));
     }
 
     private static CalloutRequest requestFor(String appName) {
@@ -201,7 +207,7 @@ class ApprovalChainServiceTest {
         Authentication auth = new TestingAuthenticationToken("carol", "n/a",
                 AuthorityUtils.createAuthorityList("ROLE_VIEWER"));
 
-        assertThat(service.ineligibilityReason(request, auth)).contains("ROLE_APPROVER");
+        assertThat(service.ineligibilityReason(request, auth)).contains("requires the Approver role");
     }
 
     @Test
@@ -337,6 +343,74 @@ class ApprovalChainServiceTest {
                 .as("a named-user stage goes undecidable when that person leaves — "
                         + "the admin override is what stops that being a dead end")
                 .isNull();
+    }
+
+    // --- checkStages: what the Chains page says about each stage ---
+
+    private static final GroupMember JANE = new GroupMember("u1", "Jane", "jdoe", "jane@corp.com", null);
+    private static final GroupMember JOHN = new GroupMember("u2", "John", "jsmith", "john@corp.com", null);
+
+    private StageCheck check(ApprovalStage stage, List<GroupMember> approvers) {
+        ReflectionTestUtils.setField(service, "roleMap", "group-1:APPROVER,group-3:ADMIN");
+        when(stageRepository.findByChainIdOrderByStageOrderAsc(1L)).thenReturn(List.of(stage));
+        when(accessGroupService.resolveMembers("group-1")).thenReturn(approvers);
+        when(accessGroupService.lookup("group-1"))
+                .thenReturn(new GroupLookup(GroupLookup.Status.FOUND, "group-1", "Tool Approvers"));
+        when(approverDirectory.membersHolding(AuthorityName.ROLE_APPROVER)).thenReturn(approvers);
+        return service.checkStages(1L).get(0);
+    }
+
+    @Test
+    void aRoleStageNamesTheGroupItsPeopleComeFrom() {
+        StageCheck check = check(roleStage(1, 1, "ROLE_APPROVER"), List.of(JANE, JOHN));
+
+        assertThat(check.people()).isEqualTo(2);
+        assertThat(check.problem()).isNull();
+        assertThat(check.note()).isEqualTo("Approver comes from the Access group \"Tool Approvers\" (2 people).");
+    }
+
+    @Test
+    void anEmptyRoleGroupIsNamedSoItCanBeFilled() {
+        StageCheck check = check(roleStage(1, 1, "ROLE_APPROVER"), List.of());
+
+        assertThat(check.problem()).startsWith("Nobody is an Approver yet. The role comes from the Access group "
+                + "\"Tool Approvers\" (0 people). Add people to it in Omnissa Access.");
+    }
+
+    @Test
+    void aRoleMappedToAMissingOrUnreachableGroupSaysWhich() {
+        check(roleStage(1, 1, "ROLE_APPROVER"), List.of());
+        when(accessGroupService.lookup("group-1")).thenReturn(GroupLookup.of(GroupLookup.Status.NOT_FOUND));
+        assertThat(service.checkStages(1L).get(0).problem())
+                .contains("gives Approver to the group ID group-1, and Omnissa Access has no such group");
+
+        when(accessGroupService.lookup("group-1")).thenReturn(GroupLookup.of(GroupLookup.Status.UNREACHABLE));
+        assertThat(service.checkStages(1L).get(0).problem()).contains("could not be reached");
+    }
+
+    @Test
+    void aViewerStageSaysTheRoleCannotDecide() {
+        assertThat(check(roleStage(1, 1, "ROLE_VIEWER"), List.of(JANE)).problem())
+                .startsWith("Viewer alone cannot decide requests").contains("Use the Approver role");
+        assertThat(check(roleStage(1, 1, "ROLE_MANAGER"), List.of(JANE)).problem())
+                .startsWith("\"ROLE_MANAGER\" is not a role");
+    }
+
+    @Test
+    void aGroupStageSaysHowManyMembersLackTheRole() {
+        when(accessGroupService.resolveMembers("group-abc")).thenReturn(List.of(JANE, JOHN));
+
+        assertThat(check(groupStage(1, 1, "group-abc"), List.of(JANE)).note())
+                .startsWith("1 of the 2 members of this group cannot decide");
+        assertThat(check(groupStage(1, 1, "group-abc"), List.of(JANE, JOHN)).note()).isNull();
+    }
+
+    @Test
+    void roleNamesReadAsWords() {
+        assertThat(AuthorityName.label("ROLE_APPROVER")).isEqualTo("Approver");
+        assertThat(AuthorityName.label("ROLE_USER")).isEqualTo("Viewer");
+        assertThat(AuthorityName.label("something")).isEqualTo("something");
+        assertThat(roleStage(1, 1, "ROLE_APPROVER").describe()).isEqualTo("anyone with the Approver role");
     }
 
     // --- notifyStageApprovers / resolveStageRecipients ---

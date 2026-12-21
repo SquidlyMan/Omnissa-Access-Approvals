@@ -2,6 +2,7 @@ package com.omnissa.access.approval.util;
 
 import com.omnissa.access.approval.model.CalloutRequest;
 import com.omnissa.access.approval.model.EscalationOutcome;
+import com.omnissa.access.approval.service.DecisionService;
 import com.omnissa.access.approval.service.NotificationHealth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -572,6 +573,8 @@ public class WebhookNotifier {
         if ("slack".equals(format) || "teams".equals(format)) {
             String attribution = ruleLabel != null
                     ? (approved ? "Auto-Approved by rule " : "Auto-Rejected by rule ") + ruleLabel
+                    : DecisionService.STAGE_TIMEOUT_DECIDER.equals(decidedBy)
+                            ? "Declined automatically, an approval stage ran out of time"
                     : (approved ? "Approved by " : "Rejected by ") + decidedBy;
             String text = attribution + ": " + request.getResourceName()
                     + " (" + requesterLabel(request) + ")" + decisionDetail(request, approved);

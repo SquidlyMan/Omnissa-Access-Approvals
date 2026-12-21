@@ -23,12 +23,17 @@ public enum DecisionOutcome {
     UNREACHABLE,
 
     /**
-     * An approval on a chained request (#53) that was not the chain's final
-     * stage. Nothing was sent to Access — {@code currentStage} advanced and
-     * the request stays pending, now awaiting the next stage's decision. A
-     * rejection at any stage never produces this outcome: it always falls
-     * through to {@code DELIVERED}/{@code EXPIRED}/{@code UNREACHABLE}
-     * immediately, by design.
+     * A decision on a chained request (#53) at a stage before the last one.
+     * Nothing was sent to Access — {@code currentStage} advanced and the
+     * request stays pending, now awaiting the next stage's decision. Since
+     * 1.26.0 a rejection does the same: each approver can overrule the one
+     * before, and only the final stage's choice goes to Access.
      */
-    STAGE_ADVANCED
+    STAGE_ADVANCED,
+
+    /**
+     * A decision on a chained request that has moved on since the approver
+     * opened it. Nothing was stored or sent.
+     */
+    STAGE_CHANGED
 }

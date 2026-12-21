@@ -32,6 +32,10 @@ Consequences of that rule, all intentional:
 - The Review button stays available to every approver, whoever holds the request.
 - A claim never narrows who may decide. Only an [approval chain](approval-chains.md)
   stage does that, and admins can still decide any stage.
+- **An [approval chain](approval-chains.md#ownership-of-a-stage) is the
+  exception.** There, only the owner of the current stage can submit its
+  decision. Anyone who may decide the stage can take it over, so an absent owner
+  still blocks nothing.
 - Claiming does **not** steal a claim somebody else holds (you get a clear
   conflict instead).
 - **Any** approver may release **any** claim, so a request is never welded to
@@ -84,7 +88,8 @@ usual case — escalates every stale request.
 
 ### Guarantees
 
-- **Each request escalates once.** A counter, not a flag, so a second stage
+- **Each request escalates once**, and on an approval chain once per stage,
+  counted from when the stage started and sent to that stage's approvers. A counter, not a flag, so a second stage
   needs no schema change later.
 - **A request decided mid-sweep is skipped**, not nudged. Without that re-check
   the channel would be told "nobody has acted on this" about a request approved
@@ -156,7 +161,3 @@ Each carries its own colour in the trail, alongside the two written by
 - **No second escalation stage.** The counter supports one today.
 - **No email escalation.** Deliberately deferred — see the note in
   `docs/design/51-delegation-escalation.md`.
-- **No per-stage escalation inside an approval chain.** A stuck chained
-  request is treated like any other pending request. If the expiry rule has an
-  escalation interval, the request escalates once, not once per stage. After
-  that only the whole-request expiry rule covers it.

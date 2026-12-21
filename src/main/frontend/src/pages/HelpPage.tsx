@@ -402,6 +402,11 @@ export default function HelpPage() {
           <CodeBlock>{'OMNISSA_ROLE_MAP=05eb7969-…:ADMIN,63173f00-…:APPROVER,4378e8f5-…:AUDITOR'}</CodeBlock>
           <ul className="list-disc pl-5 space-y-2">
             <li>
+              <span className="font-medium text-gray-800">A role is whoever is in its group.</span>{' '}
+              There is no list of approvers to fill in here. To make someone an Approver, add them to the Access
+              group mapped to APPROVER. If that group is empty, nobody is an Approver.
+            </li>
+            <li>
               <span className="font-medium text-gray-800">It matches group ids, not names.</span> A
               rename in Access would otherwise silently drop everyone to Viewer with no error. Sign
               in and open <Code>/api/auth/claims</Code> to read the ids — it pairs each id with its
@@ -875,10 +880,69 @@ export default function HelpPage() {
           <p>
             Chains are managed on the <span className="font-medium text-gray-800">Chains</span>{' '}
             page (admins only). A chain requires <span className="font-medium text-gray-800">
-            sequential</span> approval by different stages before a request reaches Omnissa Access —
-            an app matching the chain's app name pattern and/or Access group needs every stage's
-            approval, in order, rather than any one approver deciding it outright.
+            sequential</span> review by different stages before a request reaches Omnissa Access.
+            A request matching the chain's app name pattern and/or group goes through every stage in
+            order, rather than any one approver deciding it outright.
           </p>
+          <p className="font-medium text-gray-800">Who decides</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              <span className="font-medium text-gray-800">Each approver overrules the one before.</span>{' '}
+              The review dialog shows what every earlier approver chose: approve or reject, the access
+              duration, whether the user may ask again, and their message. It starts from those
+              settings, and the approver can change any of them.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">The final approver makes the official
+              decision.</span> Only the last stage's choice and settings are sent to Omnissa Access.
+              Nothing is granted, rejected or blocked before that.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Rejecting at an earlier stage does not end
+              the request.</span> It goes to the next approver, who can agree or overrule it.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Every approver must write a message</span>{' '}
+              of up to 255 characters. It goes to the requester as each stage is decided, by e-mail
+              and as a Hub Notification, with the stage, the choice and a note that it is not final.
+              The approver is not named. If neither can be delivered, the approver is told, and the
+              message stays in the request's history.
+            </li>
+          </ul>
+          <p>
+            A request that matches no chain is decided by one approver, and the message is optional.
+          </p>
+          <p className="font-medium text-gray-800">Ownership of a stage</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              Opening the review claims the stage for you, and Cancel gives it back. Only the owner can
+              submit the stage's decision.
+            </li>
+            <li>
+              If someone else holds it, the dialog shows who and for how long. Anyone who may decide the
+              stage can press <span className="font-medium text-gray-800">Take over</span>, so an absent
+              owner never blocks a request.
+            </li>
+            <li>
+              A stage can only be claimed by, or assigned to, someone who may decide it. The claim ends when
+              the stage is decided.
+            </li>
+            <li>
+              One person cannot decide two stages of the same request. Admins can, so a small team is never
+              stuck.
+            </li>
+          </ul>
+          <p className="font-medium text-gray-800">Time limit</p>
+          <p>
+            Each chain can decline a request when one stage waits too long. Set it on the Chains page under{' '}
+            <span className="font-medium text-gray-800">Decline the request if a stage waits longer than</span>.
+            New chains start at 3 days; chains made before 1.26.0 have no limit until you set one. Every stage
+            gets the full time, and a claim does not stop the clock. When it runs out, the whole request is
+            declined, the requester is told why and may request again, and the reason is kept in the request's
+            history and in the audit trail as{' '}
+            <span className="font-medium text-gray-800">stage-timed-out</span>.
+          </p>
+          <p className="font-medium text-gray-800">Stages</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>
               A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
@@ -887,20 +951,20 @@ export default function HelpPage() {
             </li>
             <li>
               Each stage requires <span className="font-medium text-gray-800">anyone
-              holding a role</span> (Admin, Approver, Viewer or Auditor),{' '}
+              holding a role</span> (normally Approver or Admin),{' '}
               <span className="font-medium text-gray-800">anyone in a specific Access group</span>{' '}
-              — read the group's id from the same place role-mapping ids come from,{' '}
-              <Code>GET /api/auth/claims</Code> after signing in — or{' '}
+              — a real group in Omnissa Access, entered by its exact name or its ID — or{' '}
               <span className="font-medium text-gray-800">one named person</span>, matched on the
               username or email they sign in with. Meeting the stage is not enough on its own: the
               person must also hold Approver or Admin to decide. A Viewer or Auditor stage can
-              only be met by someone who also holds Approver, or by an Admin.
+              only be met by someone who also holds Approver, or by an Admin. For admins, the Chains
+              page shows how many people can decide each saved stage, names the Access group behind a
+              role, and says what to fix when nobody can decide.
             </li>
             <li>
-              Approving a non-final stage never contacts Omnissa Access — the request stays pending
-              and moves to the next stage. Rejecting at{' '}
-              <span className="font-medium text-gray-800">any</span> stage rejects the whole request
-              immediately, the same as an ordinary decline.
+              The request stays pending until the last stage is decided. The request page shows
+              every stage, and the queue marks it{' '}
+              <span className="font-medium text-gray-800">Chain · stage N</span>.
             </li>
             <li>
               Admins may always decide any stage of any chain (the same break-glass precedent as
@@ -912,20 +976,48 @@ export default function HelpPage() {
               is eligible to decide, so it's skipped rather than routed to it.
             </li>
           </ul>
+          <p className="font-medium text-gray-800">Where the Approver role comes from</p>
+          <p>
+            Approver is a role in this tool, not a group in Omnissa Access. Your server links an Access
+            group to it in <EnvVar name="OMNISSA_ROLE_MAP" />. A stage set to the Approver role means
+            everyone in that group, and nobody if the group is empty.
+          </p>
+          <p>For a chain of Office Managers, then Approvers, then Admins:</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              <span className="font-medium text-gray-800">Stage 1, Access group Office Managers.</span>{' '}
+              Each manager must be in Office Managers and also in the group mapped to APPROVER. Being in
+              Office Managers does not make them an Approver.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Stage 2, role Approver.</span> Somebody else has
+              to be in the group mapped to APPROVER, because one person cannot decide two stages.
+            </li>
+            <li>
+              <span className="font-medium text-gray-800">Stage 3, role Admin.</span> Anyone in the group
+              mapped to ADMIN.
+            </li>
+          </ul>
+          <p>
+            Instead of adding each manager to a second group, an administrator can map Office Managers to
+            APPROVER on the server. An Approver can also decide any request that is on no chain, so give
+            the role only to people you trust with that. After a change, people sign out and in again
+            before they can decide.
+          </p>
           <p className="font-medium text-gray-800">Notifications</p>
           <p>
             Whoever is eligible for the current stage is pushed a Hub Notification when a request
             first enters a chain and after every stage advance, if Hub Notifications is available on
-            your tenant. For a role-based stage, recipients are everyone in the Access group(s)
+            your tenant. From stage 2 it says what the stage before decided. For a role-based stage, recipients are everyone in the Access group(s)
             mapped to that role in <EnvVar name="OMNISSA_ROLE_MAP" /> — no separate configuration
-            needed. These notifications are informational only; deciding a request always happens by
+            needed. Someone who decided an earlier stage is left out. If nobody can be found for a stage,
+            the admins are told instead. These notifications are informational only; deciding a request always happens by
             signing in to this tool, never from an action button on the notification itself.
           </p>
-          <p className="font-medium text-gray-800">What's not here yet</p>
           <p>
-            A stage with nobody acting on it is covered only by the ordinary whole-request expiry
-            auto-rule, the same as an unstaged pending request — there is no separate per-stage
-            timeout or escalation.
+            If an expiry rule has an escalation interval, each stage gets its own reminder, counted from
+            when that stage started and sent to that stage's approvers. An expiry rule still rejects a
+            request by its total age, whichever stage it is at.
           </p>
           <p className="font-medium text-gray-800">Naming one person</p>
           <p>
@@ -941,9 +1033,10 @@ export default function HelpPage() {
             Every chain decision appears in the{' '}
             <span className="font-medium text-gray-800">Audit</span> tab —{' '}
             <span className="font-medium text-gray-800">chain-matched</span> when a request is routed
-            into a chain, and <span className="font-medium text-gray-800">stage-approved</span> for
-            each stage along the way. The final stage's decision is audited exactly like any other
-            approval or rejection.
+            into a chain, and <span className="font-medium text-gray-800">stage-approved</span> or{' '}
+            <span className="font-medium text-gray-800">stage-rejected</span> for each stage before
+            the last, with its settings and message. The final stage's decision is audited like any
+            other approval or rejection, and says when it overruled the stage before.
           </p>
         </HelpSection>
 

@@ -7,6 +7,92 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-20
+
+Approval chains, reworked: every approver sees and can overrule the earlier
+ones, the final approver decides, and a stage cannot wait for ever. A request
+that matches no chain is decided as before. The suite is 563 tests (33 new).
+
+**Upgrading with chains in use.** A rejection before the last stage no longer
+ends a request. Every chain approver has to write a message. Open the Chains page
+afterwards to see whether each stage has someone who can decide it, and to set a
+time limit, because existing chains have none. Requests already on a chain keep
+their place.
+
+### Changed
+
+- **In an approval chain, each approver now overrules the one before, and the
+  final approver makes the official decision.** Rejecting at an earlier stage
+  used to end the request at once. It now goes to the next approver, and only
+  the last stage's choice is sent to Omnissa Access. A request that matches no
+  chain is decided exactly as before.
+- The message box stops at 255 characters for every decision. A longer one was
+  sent to Omnissa Access and then failed to save in the tool.
+- **Every approver in a chain must write a message to the requester**, up to
+  255 characters. It is sent as each stage is decided, by e-mail and as a Hub
+  Notification where the tenant supports it. It shows the stage and whether it
+  was approved or rejected, says that it is not final, and does not name the
+  approver. When neither can be delivered, the approver is told. Outside a
+  chain the message stays optional.
+- **Only the owner of a chain stage can submit its decision.** Opening the
+  review claims the stage, and Cancel gives it back. Anyone who may decide the
+  stage can take it over, so an absent owner never blocks a request. A stage can
+  only be claimed by, or assigned to, someone who may decide it. Outside a chain
+  ownership stays advisory.
+- **One person cannot decide two stages of the same request**, except an admin.
+- **Reminders are per stage.** Each stage of a chain gets its own, counted from
+  when it started and sent to that stage's approvers. There was one per request,
+  sent to every approver and admin.
+- `POST /api/approvals/response` answers `400` for a chained request without a
+  `message`. It accepts an optional `stage` and answers `409` when the request
+  has moved on since, or when someone else holds the stage.
+
+### Added
+
+- **Every approver in a chain sees what the earlier ones decided**: approve or
+  reject, the access duration, whether the user may request again, and their
+  message. The review dialog starts from those settings, and any of them can be
+  changed. The request page lists every stage, the queue marks chained
+  requests, and the Chains page marks the last stage as the final decision.
+- **A time limit for each stage of a chain.** When a stage waits longer, the
+  whole request is declined. The requester is told why and may request again. The
+  reason is kept on the request page and in the audit trail as
+  `stage-timed-out`. New chains start at 3 days. Existing chains have no limit
+  until you set one on the Chains page.
+- **A chain stage accepts an Access group by name**, not only by ID, and checks
+  it when you save. The Chains page shows admins how many people can decide each
+  stage, and warns when nobody can.
+- **The Chains page explains roles and groups.** An **i** beside each stage, and
+  beside the fields for a new one, says who can decide and where the role comes
+  from. It opens on hover, with the keyboard or on tap. For a role stage the page
+  names the Access group behind the role and how many people are in it, so an
+  empty Approver group is visible at once. For an Access group stage it says how
+  many members cannot decide because they lack the role. Roles read as Approver
+  and Admin, not `ROLE_APPROVER` and `ROLE_ADMIN`, and Viewer and Auditor are
+  marked as unable to decide on their own. Help and the documents have a worked
+  example.
+- `GET /api/chains/{id}/check` returns that check, and
+  `POST /api/approvals/requests/{requestId}/take-over` takes over a stage.
+- `GET /api/approvals/requests/{requestId}/chain` returns the same history.
+- The audit trail records `stage-rejected`, and each stage's settings.
+
+### Fixed
+
+- **Settings chosen before the last stage of a chain were lost.** An approver
+  who picked 5 minutes at stage 1 saw it accepted, but it was never stored, and
+  the final approver's dialog started at Permanent.
+- **A group stage holding the group's name now works.** The field only worked
+  with the group's ID, and gave no error. Access answered 404, so only admins
+  could decide the stage and nobody was notified. Stages saved that way start to
+  work after the upgrade. When nobody can be found for a stage, admins are
+  notified instead.
+- **A claim no longer carries over to the next stage of a chain.** Whoever
+  claimed stage 1 was still shown as the owner at stage 2 and later. The claim
+  now ends when its stage is decided, and the review dialog and request page
+  show who holds the current stage.
+- **Two people deciding the same stage together no longer skip a stage.** The
+  second decision counted as the next stage's. It is now refused.
+
 ## [1.25.3] - 2026-12-20
 
 A security and fix release. It moves Tomcat to 11.0.30, which fixes 18 issues

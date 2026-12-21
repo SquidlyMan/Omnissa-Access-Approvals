@@ -335,6 +335,7 @@ public class SecurityConfig {
                         "/api/approvals/requests/*/revoke",
                         "/api/approvals/requests/*/allow-rerequest",
                         "/api/approvals/requests/*/claim",
+                        "/api/approvals/requests/*/take-over",
                         "/api/approvals/requests/*/release",
                         "/api/approvals/requests/*/assign",
                         "/api/approvals/requests/*/escalate")

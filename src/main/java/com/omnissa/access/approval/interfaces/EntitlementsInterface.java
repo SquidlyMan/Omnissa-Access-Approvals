@@ -33,4 +33,12 @@ public interface EntitlementsInterface {
      * returns to a requestable state.
      */
     RevokeOutcome restoreAccess(CalloutRequest request);
+
+    /**
+     * The requester's SCIM id, or null when Access does not know them or
+     * cannot be reached. Reads only. The id is deliberately not stored on the
+     * request: {@link #revokeAccess} works out how the user was assigned only
+     * while that field is still empty.
+     */
+    String findRequesterId(CalloutRequest request);
 }

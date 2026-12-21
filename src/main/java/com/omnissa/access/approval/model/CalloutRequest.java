@@ -147,6 +147,11 @@ public class CalloutRequest implements Serializable {
     @Nullable
     private Integer currentStage;
 
+    /** When the current chain stage began waiting. Reminders and the stage time limit count from here. */
+    @Nullable
+    @Temporal(value = TemporalType.TIMESTAMP)
+    private Date stageStartedAt;
+
     // --- Delegation and escalation (#51). All nullable → null = unclaimed,
     // never escalated; today's behaviour, unchanged. ---
 
@@ -290,4 +295,7 @@ public class CalloutRequest implements Serializable {
         return "CalloutRequest{id=" + id + ", operation=" + operation + ", requestId='" + requestId +
                 "', resourceName='" + resourceName + "', userId='" + userId + "', state='" + state + "'}";
     }
+
+    @Nullable public Date getStageStartedAt() { return stageStartedAt; }
+    public void setStageStartedAt(@Nullable Date stageStartedAt) { this.stageStartedAt = stageStartedAt; }
 }

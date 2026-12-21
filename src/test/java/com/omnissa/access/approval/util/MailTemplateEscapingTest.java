@@ -1,6 +1,7 @@
 package com.omnissa.access.approval.util;
 
 import com.omnissa.access.approval.OmnissaApprovalApplication;
+import com.omnissa.access.approval.model.ApprovalStep;
 import freemarker.template.Configuration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -81,5 +82,30 @@ class MailTemplateEscapingTest {
             String html = render(template, request);
             assertThat(html).as(template).contains("Hi").contains("Payroll");
         }
+    }
+
+    @Test
+    @DisplayName("a chain stage's e-mail says it is not final, escapes the message and does not name the approver")
+    void chainStageMail() throws Exception {
+        ApprovalStep step = new ApprovalStep();
+        step.setStageNumber(1);
+        step.setStageCount(3);
+        step.setApproved(false);
+        step.setDecidedBy("alice.approver");
+        step.setMessage("See <a href=\"https://evil.example/\">this</a>");
+
+        Map<String, Object> model = new HashMap<>();
+        model.put("request", Map.of("resourceName", "Payroll"));
+        model.put("step", step);
+        String html = FreeMarkerTemplateUtils.processTemplateIntoString(
+                mailConfiguration().getTemplate("chain-stage.ftl"), model);
+
+        assertThat(html).contains("denied").contains("stage 1 of 3").contains("This is not the final decision.")
+                .contains("See &lt;a href=").doesNotContain("<a href=\"https://evil.example/\">")
+                .contains("Access Approval Tool for Omnissa").doesNotContain("alice");
+
+        step.setApproved(true);
+        assertThat(FreeMarkerTemplateUtils.processTemplateIntoString(
+                mailConfiguration().getTemplate("chain-stage.ftl"), model)).contains("approved");
     }
 }

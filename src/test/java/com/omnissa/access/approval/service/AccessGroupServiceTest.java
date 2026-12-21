@@ -2,6 +2,7 @@ package com.omnissa.access.approval.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.omnissa.access.approval.model.GroupLookup;
 import com.omnissa.access.approval.model.GroupMember;
 import org.junit.jupiter.api.Test;
 
@@ -121,5 +122,30 @@ class AccessGroupServiceTest {
                 new AccessGroupService.MemberRef("u1", "fallback"), user);
 
         assertThat(member.email()).isNull();
+    }
+
+    @Test
+    void findsAGroupByItsExactNameOnly() throws Exception {
+        JsonNode list = json("""
+            {"Resources":[
+              {"id":"g1","displayName":"Office Managers"},
+              {"id":"g2","displayName":"Office Managers EMEA"},
+              {"id":"g3","displayName":"Team Leads@example.com"}
+            ]}""");
+
+        assertThat(AccessGroupService.matchByName(list, "office managers"))
+                .isEqualTo(new GroupLookup(GroupLookup.Status.FOUND, "g1", "Office Managers"));
+        assertThat(AccessGroupService.matchByName(list, "Team Leads").id()).isEqualTo("g3");
+        // A server that ignored the filter returns other groups; none of them may win.
+        assertThat(AccessGroupService.matchByName(list, "Office").status()).isEqualTo(GroupLookup.Status.NOT_FOUND);
+        assertThat(AccessGroupService.matchByName(json("{}"), "Office").status()).isEqualTo(GroupLookup.Status.NOT_FOUND);
+    }
+
+    @Test
+    void twoGroupsWithOneNameAreAmbiguous() throws Exception {
+        JsonNode list = json("""
+            {"Resources":[{"id":"g1","displayName":"Leads"},{"id":"g2","displayName":"Leads"}]}""");
+
+        assertThat(AccessGroupService.matchByName(list, "Leads").status()).isEqualTo(GroupLookup.Status.AMBIGUOUS);
     }
 }
