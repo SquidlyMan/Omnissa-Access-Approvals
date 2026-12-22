@@ -110,9 +110,10 @@ three days"* is a rule you can actually write.
 **Multi-stage approval chains.** Some applications should not be one person's
 decision. A chain matches by application-name pattern and/or Access group and
 then requires sign-off in order — a group, then a named individual, then anyone
-holding a role — before the request reaches Access at all. Approving a non-final
-stage contacts nobody; the request simply moves up. Rejecting at *any* stage
-rejects the whole thing immediately. A chain-matched request is exempt from
+holding a role — before the request reaches Access at all. Each approver sees
+what the earlier ones chose and can overrule it, and the last one makes the
+official decision. Until 1.26.0, a rejection at any stage ended the request. A
+chain-matched request is exempt from
 auto-approval rules, because a chain exists precisely to require the judgment a
 rule would skip.
 
@@ -123,8 +124,8 @@ Access group, or one named individual.*
 
 **A queue that admits when it is being ignored.** An approver can claim a
 request, hand it to a named colleague, or release it back to the pool; the owner
-shows as a badge in the queue. Ownership is advisory and never authorization —
-any approver can still decide any request no matter who holds it, because a
+shows as a badge in the queue. Outside a chain, ownership is advisory and never
+authorization — any approver can still decide any request no matter who holds it, because a
 claim that could block a decision would make a request undecidable the moment
 its owner went on leave.
 

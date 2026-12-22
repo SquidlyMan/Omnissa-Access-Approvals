@@ -1,10 +1,10 @@
 ---
-title: "Access Approval Tool for Omnissa: December 2026 Update, 1.25.3"
+title: "Access Approval Tool for Omnissa: December 2026 Update, 1.26.0"
 author: "Dean Flaming"
 date: "December 2026 • Omnissa Access, Workspace ONE, Lab Projects"
 # Second follow-up in the Omnissa Community topic of 2026-09-29:
 # https://community.omnissa.com/forums/topic/73044-approvals-for-omnissa-access-without-the-guesswork/
-# Covers 1.23.5 to 1.25.3, everything since the October update (blog-update.md),
+# Covers 1.23.5 to 1.26.0, everything since the October update (blog-update.md),
 # and carries the two corrections drafted in blog-update-correction.md.
 title-page: false
 section-breaks: false
@@ -21,7 +21,7 @@ section-breaks: false
 > **All use is entirely at your own risk.** "Omnissa" and "Workspace ONE" are
 > trademarks of Omnissa, LLC, used here only to describe interoperability.
 
-**1.25.3**, released on 20 December, is the current release. Ten releases
+**1.26.0**, released on 21 December, is the current release. Eleven releases
 have shipped since the October update, starting with 1.23.5 on 3 November.
 Everything on the October list of what 1.23.5 would bring was delivered. The
 stop window came in a better form than promised. Several things that were not
@@ -43,6 +43,8 @@ The short version:
   Teams. One kind of install needs a check before upgrading.
 - **1.25.3** brings the newest Tomcat security fixes and fixes the updater and
   the password sign-in page.
+- **1.26.0** reworks approval chains. If you use them, a rejection now works
+  differently.
 
 First, though, two things I got wrong in October.
 
@@ -327,7 +329,42 @@ into the compose file and its `.env`. The changelog has the details. Images
 - **Check now tells you when your session has ended** instead of showing
   "Server error 401".
 
-Across all ten releases the test suite grew from 472 to 530, and each release
+## 1.26.0: approval chains, reworked
+
+A request that matches no chain is decided as before. If you use chains, three
+things change when you upgrade:
+
+- **A rejection before the last stage no longer ends the request.** It goes to
+  the next approver.
+- **Every approver on a chain has to write a message.** The requester gets each
+  one by e-mail and Intelligent Hub as it happens, without the approver's name.
+- **Existing chains have no time limit** until you set one on the Chains page.
+  New ones start at 3 days.
+
+What you get for it:
+
+- **Each approver overrules the one before, and the final approver decides.**
+  Everyone sees the earlier choices, settings and messages, and the review
+  starts from them.
+- **Each stage has one owner.** Only the owner can submit, and anyone who may
+  decide the stage can take it over.
+- **A stage that waits too long declines the request**, with the reason on the
+  request and in the audit trail.
+- **A stage takes an Access group by name.** Before, it wanted the group's ID, and
+  a name was accepted and then matched nobody.
+
+![](assets/chain-walkthrough-2.png)
+
+*Stage 2 rejects what stage 1 approved, and the final approver overrules it. The
+names and the application are made up.*
+
+My own first chain had a stage for the Approver role, and nobody was in the
+Access group behind it. Nothing told me. The Chains page now does, and names the
+group to fix:
+
+![](assets/chain-check.png)
+
+Across all eleven releases the test suite grew from 472 to 563, and each release
 is built for amd64 and arm64.
 
 ## Updating
@@ -345,25 +382,25 @@ digest and the reported version, and rolls back if either check fails.
 install, but the request waits for an updater that is not there, and after ten
 minutes the banner says nothing has picked it up. Pull the new image and
 recreate the container yourself. With a Compose file that names the image, set
-its tag to `1.25.3`, then run `docker compose pull` and `docker compose up -d`.
+its tag to `1.26.0`, then run `docker compose pull` and `docker compose up -d`.
 The repository's own Compose files build the image from the checkout instead,
 so update the checkout and run `docker compose up -d --build` with the same
 `-f` file you started with, for example
 `docker compose -f docker-compose-proxy.yml up -d --build`. Leave out `-f`
 only for the Caddy setup in `docker-compose.yml`.
 
-With plain `docker run`, pull 1.25.3, stop and remove the old container and
+With plain `docker run`, pull 1.26.0, stop and remove the old container and
 give the data directory to uid 10001. The path below is the one from the
 deployment guide.
 
 ```bash
-docker pull ghcr.io/squidlyman/omnissa-access-approvals:1.25.3
+docker pull ghcr.io/squidlyman/omnissa-access-approvals:1.26.0
 docker stop omnissa-approvals
 docker rm omnissa-approvals
 sudo chown -R 10001:10001 /srv/omnissa-approvals/data
 ```
 
-Then start it again with your usual `docker run` command. Use the `1.25.3`
+Then start it again with your usual `docker run` command. Use the `1.26.0`
 tag, or pull `latest` first, since it is the same image. Add
 `--stop-timeout 15` if your command does not have it yet.
 
@@ -382,7 +419,7 @@ docker pull jc21/nginx-proxy-manager:2.17.1
 
 This is about the proxy, not the tool. An audit on 10 December found no
 vulnerability in the 1.25.1 image that is reachable in a deployment like mine.
-That audit covered 1.25.1 only; 1.25.2 and 1.25.3 were built after it.
+That audit covered 1.25.1 only; the later releases were built after it.
 
 ## What's Coming
 
@@ -393,7 +430,7 @@ No dates for my own releases, as usual.
 
 ## Resources
 
-- **Changelog (1.23.5 to 1.25.3):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/CHANGELOG.md>
+- **Changelog (1.23.5 to 1.26.0):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/CHANGELOG.md>
 - **Release notes:** <https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/docs/publish/release-notes.md>
 - **Repository (MIT):** <https://github.com/SquidlyMan/Omnissa-Access-Approvals>
 - **Documentation site:** <https://squidlyman.github.io/Omnissa-Access-Approvals/>

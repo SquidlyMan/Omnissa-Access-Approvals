@@ -74,6 +74,9 @@ pre {
   break-inside: avoid;
 }
 pre code { background: none; color: inherit; padding: 0; }
+/* pandoc's highlight colours are for a light page; on this dark box "sudo"
+   printed almost invisible. */
+pre code span { color: inherit !important; }
 
 /* The height cap is not cosmetic. A portrait dialog capture (e.g. 900x1394)
    scaled to the full text column is taller than the printable area of a Letter

@@ -160,6 +160,9 @@ The suite is 563 tests.
   role comes from and how many people are in it, so an empty one is visible at
   once. An Access group stage says how many members cannot decide because they
   are not Approvers. Help has a worked example.
+
+![](assets/chain-check.png)
+
 - **Fixed:** settings chosen before the last stage were lost, so 5 minutes at
   stage 1 became permanent at the end unless the final approver changed it. A
   claim on stage 1 also carried over to the later stages.
