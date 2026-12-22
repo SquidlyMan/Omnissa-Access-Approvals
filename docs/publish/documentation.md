@@ -349,6 +349,39 @@ criterion is required, because a chain with neither would match nothing.*
 *What the final approver sees: every earlier choice with its settings and
 message, who holds the stage, and when the request is declined.*
 
+**An example, from first review to official decision.** Stage 1 approves for 5
+minutes. Stage 2 opens the review with that choice already filled in.
+
+![](assets/chain-walkthrough-1.png)
+
+*Stage 1 opening the review, and stage 2 starting from what stage 1 chose. The
+names and the application are made up.*
+
+Stage 2 rejects it instead, and the request goes on. The final approver sees
+both choices and approves for 5 minutes. Only that one reaches Omnissa Access.
+
+![](assets/chain-walkthrough-2.png)
+
+*Stage 2 rejecting, and the final approver overruling it. Each message was sent
+to the requester as its stage was decided.*
+
+**When nobody can decide a stage, the Chains page says so.** The usual cause is
+an empty Access group behind the Approver role. Add people to the group it
+names, and ask them to sign out and in again.
+
+![](assets/chain-check.png)
+
+*Stage 2 needs an Approver, and the group behind that role is empty. Until
+somebody is added, only admins and local accounts with the role can decide it.*
+
+![](assets/chain-check-fixed.png)
+
+*The same chain after two people were added to that group.*
+
+Add somebody who is not an admin. Admins can already decide every stage, so the
+count leaves them out, and a group that holds only admins still shows "Admins
+can decide this stage".
+
 ![](assets/chains-unsaved.png)
 
 *Figure 14 — the stage editor tracks unsaved work. Adding, removing or
@@ -371,6 +404,10 @@ does not steal somebody else's claim, but any approver may release any claim,
 so a request is never welded to somebody who has left. The Assign picker is
 resolved live from the Access groups already mapped to the Approver and Admin
 roles — there is no second approver list to maintain.
+
+An approval chain is the exception, since 1.26.0. There, only the owner of the
+current stage can submit its decision, and anyone who may decide the stage can
+take it over at once.
 
 ![](assets/ownership-claimed.png)
 

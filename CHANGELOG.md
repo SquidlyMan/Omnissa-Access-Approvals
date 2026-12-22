@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **Approval chains have a worked example with pictures**: one request approved,
+  rejected and approved again across three stages, and the Chains page warning
+  about an empty Approver group. All names in the pictures are made up.
+- The blog post describes chains as they work since 1.26.0, and the December
+  community update covers 1.26.0.
+- Commands in the PDFs are readable again: `sudo` printed dark blue on the dark
+  code box.
+
 ## [1.26.0] - 2026-12-20
 
 Approval chains, reworked: every approver sees and can overrule the earlier

@@ -38,6 +38,23 @@ starts from those settings, and the approver can change any of them.
 
 ![The final approver's review dialog, with what the earlier stages decided](images/tool-chain-review.png)
 
+#### Example: approved, rejected, approved
+
+A request on a three-stage chain, from the first review to the official
+decision. The names and the application are made up.
+
+1. **Stage 1 opens the review.** That claims the stage. They approve for 5
+   minutes, with a message.
+2. **Stage 2 opens it** and finds that choice already filled in.
+
+![Stage 1 opening the review, then stage 2 starting from what stage 1 chose](images/tool-chain-walkthrough-1.png)
+
+3. **Stage 2 rejects it instead.** The request goes on to the final approver.
+4. **The final approver sees both choices** and approves for 5 minutes. Only this
+   one is sent to Omnissa Access.
+
+![Stage 2 rejecting, then the final approver overruling with an approval](images/tool-chain-walkthrough-2.png)
+
 - **The final approver decides.** The dialog tells them so, and the Chains page
   marks the last stage **Final decision**.
 - **Rejecting at an earlier stage does not end the request.** Until 1.26.0 a
@@ -187,6 +204,15 @@ It warns when nobody can decide, and says what to fix: no group is linked to the
 role, the linked group is empty or no longer exists, the stage's own group is
 empty, or none of its members is an Approver or Admin. Local accounts are not
 counted, and get no notification.
+
+![A warning on the Chains page that nobody holds the Approver role yet](images/tool-chain-check.png)
+
+Add people to the group it names, and the warning is replaced by a count:
+
+![The same chain after two people were added to the Approver group](images/tool-chain-check-fixed.png)
+
+The count leaves admins out, because they can already decide every stage. A group
+that holds only admins still shows "Admins can decide this stage".
 
 The **i** beside each stage, and beside the stage type and value when you add
 one, explains the same thing on the page.
