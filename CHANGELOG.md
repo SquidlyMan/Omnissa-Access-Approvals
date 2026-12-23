@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The in-app Help page is easier to read**: shorter sentences, no em-dashes and
+  American spelling. Settings, paths and message examples are unchanged.
+
+### Fixed
+
+- **Help described ownership as advisory everywhere.** On an approval chain only
+  the owner of the stage can submit its decision, and Help now says so.
+
 ### Documentation
 
 - **Approval chains have a worked example with pictures**: one request approved,
