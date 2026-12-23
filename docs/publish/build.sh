@@ -246,7 +246,7 @@ def disclaimer(para):
     """Paint the ⚠-headed blockquote: its heading plus the quoted paragraphs.
 
     Matches the HTML step's rule exactly — a blockquote is a hard warning only
-    when its heading carries the alert mark. The softer `⚠ Upgrade note`
+    when its heading carries the alert mark. The softer `Upgrade note`
     blockquotes have no heading and stay as they are, in both formats.
     """
     global disclaimers, in_block

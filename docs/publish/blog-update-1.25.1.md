@@ -21,11 +21,11 @@ section-breaks: false
 > **All use is entirely at your own risk.** "Omnissa" and "Workspace ONE" are
 > trademarks of Omnissa, LLC, used here only to describe interoperability.
 
-**1.26.0**, released on 21 December, is the current release. Eleven releases
-have shipped since the October update, starting with 1.23.5 on 3 November.
+**1.26.0**, released on December 21, is the current release. Eleven releases
+have shipped since the October update, starting with 1.23.5 on November 3.
 Everything on the October list of what 1.23.5 would bring was delivered. The
-stop window came in a better form than promised. Several things that were not
-on the list turned out to matter more.
+stop window came in a better form than promised. Several things not on the
+list turned out to matter more.
 
 The short version:
 
@@ -37,8 +37,8 @@ The short version:
 - **1.24.1** was routine maintenance.
 - **1.24.2 and 1.24.3** dealt with "Java4Shell" and moved the image to the
   patched Java runtime.
-- **1.25.0 and 1.25.1** move the platform to Spring Boot 4.2 with no change in
-  behaviour.
+- **1.25.0 and 1.25.1** move the platform to Spring Boot 4.2 with no change
+  in behavior.
 - **1.25.2** closes a gap in the callout check and fixes backup, restore and
   Teams. One kind of install needs a check before upgrading.
 - **1.25.3** brings the newest Tomcat security fixes and fixes the updater and
@@ -50,8 +50,8 @@ First, though, two things I got wrong in October.
 
 ## Two corrections
 
-**`@dependabot unignore` does work on closed pull requests.** I wrote that it
-is only honoured from an open one. In fact my comments on the closed July pull
+**`@dependabot unignore` does work on closed pull requests.** I wrote it
+is only honored from an open one. In fact my comments on the closed July pull
 requests did clear the ignore conditions. Dependabot confirmed each one between
 seven and seventeen minutes later, and I missed the replies. So: unignore on
 the pull request where you gave the ignore, even a closed one, and give it a
@@ -59,7 +59,7 @@ quarter of an hour. Grouping minor and patch updates is still worth doing.
 
 **The force-stop at the ZimaOS reboot was not the database.** Spring Boot's
 default shutdown is graceful. It waits up to 30 seconds for open requests to
-finish. An open Dashboard or Queue tab holds a live-update stream that never
+finish. An open Dashboard or Queue tab holds a live-update stream which never
 finishes on its own, so one open tab held the stop for the full 30 seconds,
 and Docker's 10-second limit ran out first. I measured 32 seconds with one tab
 open and under a second with none. The 30-second stop window I promised would
@@ -72,7 +72,7 @@ margin.
 ## 1.23.5: what a full code review found
 
 Before this release I had the whole repository reviewed, line by line. These
-are the findings that matter most if you run the tool:
+findings matter most if you run the tool:
 
 - **The local sign-in throttle had never worked.** It shipped in 1.19.0 to slow
   down guessing against the break-glass password form. Two later calls in the
@@ -80,8 +80,8 @@ are the findings that matter most if you run the tool:
   ever reached it. It works now, and a test proves it through the real security
   filter chain.
 - **The standalone HTTPS mode served the whole application over plain HTTP on
-  port 80.** Port 80 was meant only to redirect to HTTPS. It now does exactly
-  that for every request. The Caddy and reverse-proxy modes were not affected.
+  port 80.** Port 80 was meant only to redirect to HTTPS. It now
+  redirects every request. The Caddy and reverse-proxy modes were not affected.
 - **The tenant's service-client secret was shown to administrators** in the
   server settings API. It is now write-only: you can set or replace it, but it
   is never sent back.
@@ -113,7 +113,7 @@ Two problems surfaced the moment 1.23.5 reached the appliance:
   in a folder named after the version it was built with, not the one actually
   on the classpath, and my 5.34.1 override moved them. A setting now names the
   right version, and a test fails the build if the two ever drift apart again.
-  It has already caught that mismatch on later swagger-ui updates.
+  It has already caught this mismatch on later swagger-ui updates.
 - **The updater reported "rollback-failed" while the application was running
   fine.** A second network interface had come up on the ZimaCube. The
   updater worked out its health-check address from the default route, which
@@ -124,7 +124,7 @@ Two problems surfaced the moment 1.23.5 reached the appliance:
 ## 1.24.0: hardened against automated attack tooling
 
 In mid-November the FBI published FLASH-20261113-001, on AI-driven tooling
-that finds and attacks small internet-facing applications at machine speed. It
+which finds and attacks small internet-facing applications at machine speed. It
 does not name this project, but it describes exactly the kind of target this
 tool is. 1.24.0 is my response:
 
@@ -133,11 +133,11 @@ tool is. 1.24.0 is my response:
 - **The API reference needs a sign-in.** It never returned data, but it is a
   complete map of every endpoint, and it is the first thing such tooling
   fetches. Any signed-in role can still read it.
-- **A weak callout password is reported** at startup and hourly. That password
-  is all that protects the one endpoint facing the internet. It is reported,
+- **A weak callout password is reported** at startup and hourly. This password
+  is the only protection on the one endpoint facing the internet. It is reported,
   not refused, so an upgrade never stops a working install.
 - **Every GitHub Action is pinned to a commit hash**, so nobody can move a tag
-  under the workflow that publishes the image.
+  under the workflow publishing the image.
 - **Secret scanning and push protection are on** for the repository.
 
 **If you are upgrading from any release before 1.24.0, read this.** Data
@@ -154,7 +154,7 @@ cannot write to them:
   sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>
   ```
 
-  That refreshes the scripts without changing the version. Do not use a bare
+  This refreshes the scripts without changing the version. Do not use a bare
   `git reset` there: it can drop the version a Dashboard upgrade wrote, and
   `deploy.sh` writes it back into the compose file and its `.env`.
 
@@ -169,11 +169,11 @@ cannot write to them:
 
   If `git stash pop` reports a conflict in a compose file, keep your own
   `image:`, `container_name:` and `ports:` lines, take the new `env_file:`
-  block, then run `git reset` and `git stash drop`. That `git reset` keeps
+  block, then run `git reset` and `git stash drop`. This `git reset` keeps
   your edits and only clears the conflict. Then re-run
   `sudo sh deploy/updater/install.sh` so the host gets the new updater. A
-  plain `git pull` no longer works on a copy made before 11 December 2026,
-  because the repository's history was rewritten that day.
+  plain `git pull` no longer works on a copy made before December 11, 2026,
+  because the repository's history was rewritten on the same day.
 - **Any other Compose install:** run the one-line `chown` the container prints,
   once. It is also in the deployment guide.
 - **To stay on root:** add `user: "0:0"` to the service.
@@ -182,7 +182,7 @@ cannot write to them:
 
 Oracle's November advisory included CVE-2026-114938, nicknamed "Java4Shell": a
 memory-corruption flaw in the JVM's hardware-accelerated Base64 decoder,
-reachable before sign-in, on x86-64 CPUs with AVX-512 VBMI. That means recent
+reachable before sign-in, on x86-64 CPUs with AVX-512 VBMI. This means recent
 Intel Xeon and AMD Zen 4 or newer. ARM64 hosts are not affected.
 
 - **1.24.1** came first: swagger-ui 5.35.0 and newer build tools. No patched
@@ -201,12 +201,12 @@ exposed.
 
 1.25.0 moves to Spring Boot 4.2.0, Spring Security 7.2 and springdoc 3.2.1. The
 tool behaves exactly as before. Getting there meant catching three Spring Boot
-4.2 changes that would otherwise have changed behaviour behind a reverse proxy:
+4.2 changes which would otherwise have changed behavior behind a reverse proxy:
 
 - **Tomcat now sends relative redirects by default.** The tool keeps them
   absolute, so the sign-in redirect behind your proxy looks the same as
   always.
-- **`X-Forwarded-Prefix` is no longer honoured.** The tool is served at the
+- **`X-Forwarded-Prefix` is no longer honored.** The tool is served at the
   root of its hostname and never used it.
 - **The forwarded-header setting has a new name.** The tool uses it, and the
   old name keeps working if you set it yourself.
@@ -216,8 +216,8 @@ tool behaves exactly as before. Getting there meant catching three Spring Boot
 ## 1.25.2: the callout check, and fixes
 
 Since 1.19.5 the tool refuses to start once a tenant is named and the callout
-endpoint, the one path that faces the internet, has no username and password.
-That check looked only at `OMNISSA_BOOTSTRAP_URL`. A tenant saved in the
+endpoint, the one path facing the internet, has no username and password.
+The check looked only at `OMNISSA_BOOTSTRAP_URL`. A tenant saved in the
 application was missed, so such an install started with
 `POST /api/approvals/new` open to anyone and no warning. 1.25.2 counts a
 stored tenant too. Saving a tenant is refused until the credentials are set,
@@ -237,16 +237,16 @@ The host updater then rolls back. Without it, a container with
 `restart: unless-stopped`, as in every shipped Compose file, restarts in a
 loop until it is fixed. Set the pair in the env file first, and the same
 values under **Settings > Approvals** in the Access console. For a closed lab,
-`OMNISSA_API_ALLOW_UNAUTHENTICATED=true` also works. An install that names its
+`OMNISSA_API_ALLOW_UNAUTHENTICATED=true` also works. An install naming its
 tenant in `OMNISSA_BOOTSTRAP_URL` already needed the pair and is not affected.
 
 Check your Compose file too. Copies of the repository's root Compose files
-from before 1.25.2 pass the app a fixed list of variables that leaves out
-`OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`. That includes a copy you
+from before 1.25.2 pass the app a fixed list of variables which leaves out
+`OMNISSA_API_USERNAME` and `OMNISSA_API_PASSWORD`. This includes a copy you
 edited to name the image for the host updater. With such a file, values set
 in `.env` never reach the app. If you keep a clone of the repository, bring
 it across first, as described below: the 1.25.2 files already have the
-block, so check that the service ends up with only one `env_file:`, since
+block, so check the service ends up with only one `env_file:`, since
 Compose refuses a file with two. Otherwise, before you upgrade, add the two
 under the service's `environment:`, or add the block the 1.25.2 files use:
 
@@ -260,7 +260,7 @@ The rest are fixes:
 - **`restore.sh` and `backup.sh --quiesce` stop the real container.** Once
   CasaOS owns the app, the repository's Compose file governs nothing, so their
   old stop did nothing. `restore.sh` swapped the database under the running
-  app, and `--quiesce` labelled a live copy as quiesced. Both now stop the
+  app, and `--quiesce` labeled a live copy as quiesced. Both now stop the
   container itself and refuse to go on if it is still running. Both are
   scripts on the host, so approving the update on the Dashboard does not
   bring them. On a ZimaCube, run `deploy.sh` with the version the Dashboard
@@ -269,7 +269,7 @@ The rest are fixes:
   Card. It was the one lifecycle message still sent as bare text, which a
   Power Automate workflow drops without error.
 - **The bundled Compose files pass all of `.env` to the app.** They passed a
-  fixed list that left out the callout credentials, the role map and every
+  fixed list which left out the callout credentials, the role map and every
   optional setting.
 - **The product name is consistent.** The decision e-mails, the image labels
   and the ZimaCube scripts say "Access Approval Tool for Omnissa", and the
@@ -277,10 +277,10 @@ The rest are fixes:
 - **About 180 documentation corrections**, from checking every document
   against the code.
 - **Build updates:** React Router 7.18.7, Vite 8.4.1, Maven 3.10.3, and an
-  image build that retries package downloads.
+  image build which retries package downloads.
 
 **If you keep a clone of the repository, read this whatever version you
-run.** Its history was rewritten on 11 December to remove personal details
+run.** Its history was rewritten on December 11 to remove personal details
 from old commits, so a clone made before then cannot `git pull`. If a
 `git pull` already started a merge or a rebase, run `git merge --abort` or
 `git rebase --abort` first. If you committed changes of your own, run
@@ -295,7 +295,7 @@ git reset --hard origin/main
 
 If `git stash pop` reports a conflict in a compose file, keep your own
 `image:`, `container_name:` and `ports:` lines, take the new `env_file:`
-block, then run `git reset` and `git stash drop`. That `git reset` keeps your
+block, then run `git reset` and `git stash drop`. This `git reset` keeps your
 edits and only clears the conflict.
 
 On a ZimaCube, do not run these by hand. Run `deploy.sh` with the version the
@@ -305,16 +305,16 @@ Dashboard shows as running instead:
 sudo sh /media/ZIMARAID/omnissa-approvals/src/deploy/zimacube/deploy.sh <version>
 ```
 
-It brings `src` across itself, then pins that version again. A bare reset can
+It brings `src` across itself, then pins the same version again. A bare reset can
 drop the version a Dashboard upgrade wrote, and `deploy.sh` writes it back
 into the compose file and its `.env`. The changelog has the details. Images
 1.5.7 to 1.13.0, all from July, were also removed from the registry.
 
-## 1.25.3: Tomcat fixes, and an updater that keeps its version
+## 1.25.3: Tomcat fixes, and an updater which keeps its version
 
 - **Tomcat 11.0.30 fixes 18 security issues** in the version 1.25.2 ships. Most
   need clustering, HTTP/2, AJP, WebSocket or WebDAV, and the tool uses none of
-  them. Three are in parts it does use: two denial-of-service issues that need
+  them. Three are in parts it does use: two denial-of-service issues which need
   a sign-in here, and one rated low in how malformed requests are read. I have
   not tested any of them against the tool, so I recommend the update.
 - **Spring Boot 4.2.1** and Spring Security 7.2.1 come with it.
@@ -331,7 +331,7 @@ into the compose file and its `.env`. The changelog has the details. Images
 
 ## 1.26.0: approval chains, reworked
 
-A request that matches no chain is decided as before. If you use chains, three
+A request matching no chain is decided as before. If you use chains, three
 things change when you upgrade:
 
 - **A rejection before the last stage no longer ends the request.** It goes to
@@ -348,7 +348,7 @@ What you get for it:
   starts from them.
 - **Each stage has one owner.** Only the owner can submit, and anyone who may
   decide the stage can take it over.
-- **A stage that waits too long declines the request**, with the reason on the
+- **A stage left waiting too long declines the request**, with the reason on the
   request and in the audit trail.
 - **A stage takes an Access group by name.** Before, it wanted the group's ID, and
   a name was accepted and then matched nobody.
@@ -379,9 +379,9 @@ exact version, pulls it and recreates the container. It then checks the image
 digest and the reported version, and rolls back if either check fails.
 
 **Without it, approving does nothing.** The banner offers it on every
-install, but the request waits for an updater that is not there, and after ten
+install, but the request waits for an updater which is not there, and after ten
 minutes the banner says nothing has picked it up. Pull the new image and
-recreate the container yourself. With a Compose file that names the image, set
+recreate the container yourself. With a Compose file naming the image, set
 its tag to `1.26.0`, then run `docker compose pull` and `docker compose up -d`.
 The repository's own Compose files build the image from the checkout instead,
 so update the checkout and run `docker compose up -d --build` with the same
@@ -407,19 +407,18 @@ tag, or pull `latest` first, since it is the same image. Add
 ## If you use Nginx Proxy Manager
 
 Re-pull `jc21/nginx-proxy-manager:2.17.1` and recreate its container. The
-image was rebuilt on 10 December on OpenResty 1.31.9.1. That fixes
+image was rebuilt on December 10 on OpenResty 1.31.9.1. The rebuild fixes
 CVE-2026-118899, a denial of service: nginx could loop forever reading a
-request body over TLS 1.3. The proxy carries the callout endpoint, so a proxy
-that hangs stops approvals arriving. The tag did not change, so nothing
+request body over TLS 1.3. The proxy carries the callout endpoint, so
+a hung proxy stops approvals arriving. The tag did not change, so nothing
 updates by itself.
 
 ```bash
 docker pull jc21/nginx-proxy-manager:2.17.1
 ```
 
-This is about the proxy, not the tool. An audit on 10 December found no
-vulnerability in the 1.25.1 image that is reachable in a deployment like mine.
-That audit covered 1.25.1 only; the later releases were built after it.
+This is about the proxy, not the tool. An audit on December 10
+found no vulnerability in the 1.25.1 image reachable in a deployment like mine. It covered 1.25.1 only; the later releases were built after it.
 
 ## What's Coming
 

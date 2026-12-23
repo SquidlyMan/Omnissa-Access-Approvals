@@ -1,19 +1,19 @@
 # Multi-Stage Approval Chains
 
-A chain requires **sequential approval by different stages** — matched by
-application-name pattern and/or Access group — before a request reaches
-Omnissa Access, instead of any one approver deciding it outright.
+A chain requires **sequential approval by different stages** before a
+request reaches Omnissa Access, instead of any one approver deciding it
+outright. Requests are matched by application-name pattern and/or Access group.
 
-> Not an Omnissa product — see [NOTICE.md](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/NOTICE.md). Intended for
+> Not an Omnissa product. See [NOTICE.md](https://github.com/SquidlyMan/Omnissa-Access-Approvals/blob/main/NOTICE.md). Intended for
 > testing/demo use only.
 
 ## How it works
 
 1. Omnissa Access posts a callout; if it matches an enabled chain (by
    application-name pattern and/or Access group, the same matching auto-rules
-   use), the request is routed into that chain at stage 1 instead of the
+   use), the request is routed into the chain at stage 1 instead of the
    ordinary single-decision flow.
-2. **A chain-matched request is exempt from Auto-Approval Rules** — a chain
+2. **A chain-matched request is exempt from Auto-Approval Rules.** A chain
    exists specifically to require sequential human judgment, so a MATCH
    auto-rule is never allowed to auto-decide it on arrival.
 3. Deciding a stage **before the last one** sends nothing to Omnissa Access,
@@ -43,9 +43,9 @@ starts from those settings, and the approver can change any of them.
 A request on a three-stage chain, from the first review to the official
 decision. The names and the application are made up.
 
-1. **Stage 1 opens the review.** That claims the stage. They approve for 5
+1. **Stage 1 opens the review.** This claims the stage. They approve for 5
    minutes, with a message.
-2. **Stage 2 opens it** and finds that choice already filled in.
+2. **Stage 2 opens it** and finds the choice already filled in.
 
 ![Stage 1 opening the review, then stage 2 starting from what stage 1 chose](images/tool-chain-walkthrough-1.png)
 
@@ -60,7 +60,7 @@ decision. The names and the application are made up.
 - **Rejecting at an earlier stage does not end the request.** Until 1.26.0 a
   rejection at any stage did.
 - **Two people deciding the same stage.** The first one counts. The second is
-  told that nothing was submitted.
+  told nothing was submitted.
 - **The request page** lists every stage with who decided it, when, the
   settings and the message. The queue marks the request **Chain · stage N**.
 
@@ -92,16 +92,16 @@ A chain can decline a request when one stage waits too long. Set it on the
 
 - A new chain starts at 3 days. A chain made before 1.26.0 has no limit until
   you set one.
-- Every stage gets the full time, counted from when that stage started. A claim
+- Every stage gets the full time, counted from when the stage started. A claim
   does not stop the clock.
 - When it runs out, **the whole request is declined**. The requester gets the
   reason by e-mail and Hub and may request the app again.
 - The reason is kept on the request page as **Timed out, request declined**, and
   in the audit trail as `stage-timed-out`: the stage, the limit, since when it
   was waiting, for whom, who held it, and what the earlier stages decided.
-- A changed limit applies at once. Requests that have already waited longer are
+- A changed limit applies at once. Requests which have already waited longer are
   declined within about five minutes.
-- A request that entered its chain before 1.26.0 starts counting at the first
+- A request which entered its chain before 1.26.0 starts counting at the first
   check after the upgrade, not from its arrival.
 
 ### A message from every approver
@@ -113,16 +113,16 @@ to the requester as each stage is decided:
 - as a Hub Notification, when the tenant supports it.
 
 A message from an earlier stage shows the stage, such as 1 of 3, whether it was
-approved or rejected, and says that the decision is not final. It does not name
+approved or rejected, and says the decision is not final. It does not name
 the approver. If neither way works, the approver is told, and the request page
-shows that the message was not sent.
+shows the message was not sent.
 
-A request that matches no chain is decided as before: one approver, and the
+A request which matches no chain is decided as before: one approver, and the
 message is optional.
 
 ## Managing chains
 
-Chains are managed on the **Chains** page (administrators only — readable by
+Chains are managed on the **Chains** page (administrators only, readable by
 Admin/Approver/Viewer, same as Auto-Approval Rules).
 
 ![Approval Chains page](images/tool-approval-chain.png)
@@ -130,27 +130,27 @@ Admin/Approver/Viewer, same as Auto-Approval Rules).
 - **Name**, an optional **app name pattern** (`*` wildcard, same syntax as
   auto-rules) and an optional **group name**, matched against the group names
   Access sends in the callout, not a group id. At least one of the two
-  criteria is required, or the chain matches nothing (the same reasoning that
+  criteria is required, or the chain matches nothing (the same reasoning which
   makes an empty MATCH auto-rule select nothing rather than everything).
 - An ordered list of **stages**, each requiring either:
-  - **A role** — normally Approver or Admin. Everyone who holds that role in
+  - **A role:** normally Approver or Admin. Everyone who holds the role in
     this tool can decide the stage. See
     [Where the Approver role comes from](#where-the-approver-role-comes-from).
     Viewer and Auditor can be chosen, but neither decides requests, so such a
     stage only works for someone who is also an Approver.
-  - **An Access group** — any user resolved as a member of that group, live,
+  - **An Access group:** any user resolved as a member of the group, live,
     via SCIM. Enter the **exact name of a group in Omnissa Access**, or its ID.
     The name is checked when you save, and the stage keeps the group's ID, so
     renaming the group later changes nothing. Members also need the Approver or
     Admin role in this tool to decide.
-  - **A specific person** — matched against the acting session's own identity
+  - **A specific person:** matched against the acting session's own identity
     (their username or email as they sign in). Unlike a group stage this works
     for local accounts. It is also the narrowest option, and therefore the only
-    one that becomes undecidable when that person leaves or changes how they
-    sign in — administrators can always decide any stage, which is what stops
-    that being a dead end. Prefer a role or a group wherever a team, rather
+    one which becomes undecidable when the person leaves or changes how they
+    sign in. Administrators can always decide any stage, which is what stops
+    this being a dead end. Prefer a role or a group wherever a team, rather
     than a named individual, is what you actually mean.
-- **A chain with no stages is never matched** — it would create a request
+- **A chain with no stages is never matched.** It would create a request
   nobody is eligible to decide, so it's skipped rather than routed to it.
 
 ### Where the Approver role comes from
@@ -161,11 +161,11 @@ Omnissa Access, the role comes from an Access group:
 
 1. `OMNISSA_ROLE_MAP` on the server links the ID of an Access group to
    `APPROVER`. You choose which group.
-2. Everyone in that group is an Approver the next time they sign in.
+2. Everyone in the group is an Approver the next time they sign in.
 3. If the group is empty, or no group is linked, nobody is an Approver through
    Omnissa Access.
 
-A stage set to the Approver role means everyone in that linked group. If several
+A stage set to the Approver role means everyone in the linked group. If several
 groups are linked to `APPROVER`, it means everyone in any of them. In the API
 and in older releases the role is written `ROLE_APPROVER`.
 
@@ -188,9 +188,9 @@ only an Approver or Admin can decide.
   adding each manager to a second group. Every future member then becomes an
   Approver.
 - A local account has its roles set on the Users page instead. It can decide a
-  role stage or a stage that names it, but never an Access group stage.
-- An Approver can also decide any request that is on no chain. Give the role
-  only to people you trust with that.
+  role stage or a stage which names it, but never an Access group stage.
+- An Approver can also decide any request on no chain. Give the role
+  only to people you trust with this.
 - After a change, people have to sign out and in again before they can decide.
 
 ### Checking who can decide
@@ -205,14 +205,14 @@ role, the linked group is empty or no longer exists, the stage's own group is
 empty, or none of its members is an Approver or Admin. Local accounts are not
 counted, and get no notification.
 
-![A warning on the Chains page that nobody holds the Approver role yet](images/tool-chain-check.png)
+![A warning on the Chains page: nobody holds the Approver role yet](images/tool-chain-check.png)
 
 Add people to the group it names, and the warning is replaced by a count:
 
 ![The same chain after two people were added to the Approver group](images/tool-chain-check-fixed.png)
 
 The count leaves admins out, because they can already decide every stage. A group
-that holds only admins still shows "Admins can decide this stage".
+holding only admins still shows "Admins can decide this stage".
 
 The **i** beside each stage, and beside the stage type and value when you add
 one, explains the same thing on the page.
@@ -230,13 +230,13 @@ transaction, then confirms.
 
 ### Who may decide a stage
 
-- **Admins may always decide any stage of any chain** — the same break-glass
+- **Admins may always decide any stage of any chain.** This is the same break-glass
   precedent used elsewhere in this tool, so a chain whose stage requirement can
   no longer be satisfied (e.g. an Access group was deleted) is never a dead
   end.
-- A **role** stage: anyone whose session holds that role and may decide requests. Deciding always needs the Admin or Approver role. A Viewer or Auditor stage can therefore only be decided by someone who also holds Approver, or by an admin.
-- A **group** stage: anyone resolved, live, as a member of that Access group.
-  **Local (non-OIDC) accounts can never satisfy a group stage** — they carry no
+- A **role** stage: anyone whose session holds the role and may decide requests. Deciding always needs the Admin or Approver role. A Viewer or Auditor stage can therefore only be decided by someone who also holds Approver, or by an admin.
+- A **group** stage: anyone resolved, live, as a member of the Access group.
+  **Local (non-OIDC) accounts can never satisfy a group stage.** They carry no
   Access group membership to check, so this fails closed for them by design.
 - Deciding a stage you are not eligible for returns `403` with a message
   naming the requirement.
@@ -244,7 +244,7 @@ transaction, then confirms.
 ### Reminders
 
 If an expiry rule has an escalation interval, each stage gets one reminder,
-counted from when that stage started. It goes to the chat channel and to that
+counted from when the stage started. It goes to the chat channel and to the
 stage's approvers. The expiry rule itself still counts from the request's
 arrival, and rejects it whatever the earlier approvers chose.
 
@@ -255,20 +255,20 @@ when a request first enters a chain and after every stage advance, if Hub
 Notifications is available on your tenant (unavailable tenants are logged and
 skipped, not treated as an error).
 
-- **Role stage recipients**: every Access group mapped to that role in
-  `OMNISSA_ROLE_MAP`, resolved to their members — reuses the role map you
-  already have, no separate recipient list to maintain.
-- **Group stage recipients**: that group's members, directly.
-- **Person stage recipients**: that person, if they are a member of a group
+- **Role stage recipients**: every Access group mapped to the role in
+  `OMNISSA_ROLE_MAP`, resolved to their members. This reuses the role map you
+  already have, with no separate recipient list to maintain.
+- **Group stage recipients**: the group's members, directly.
+- **Person stage recipients**: the named person, if they are a member of a group
   mapped in `OMNISSA_ROLE_MAP`. Someone outside every mapped group is not
   notified.
 - **Nobody found**: the administrators are told instead, because only they can
   decide the stage.
 - These notifications are **informational only**. Deciding a request always
-  happens by signing in to this tool — never from an action button on the
+  happens by signing in to this tool, never from an action button on the
   notification itself. This is deliberate: a decision made from a notification
-  surface is a second, unauthenticated path to authority that can drift from
-  (and outlive) the real one, the exact reasoning that keeps Slack/Teams
+  surface is a second, unauthenticated path to authority which can drift from
+  (and outlive) the real one, the exact reasoning which keeps Slack/Teams
   approvals as deep links rather than inline callbacks.
 
 ## What's not here yet
@@ -276,19 +276,19 @@ skipped, not treated as an error).
 - **Bulk "decide all pending" skips chained requests.** Deciding a specific
   stage's approver can't be a bulk action by definition; a chained request is
   logged and left for individual decision. (Unchained requests in a bulk action
-  go through the same decision path as a single decision since 1.23.5 — the
+  go through the same decision path as a single decision since 1.23.5: the
   grant or decline is applied in Access, not just posted.)
 
 ## Audit trail
 
 Every chain decision is recorded:
 
-- `chain-matched` — a request was routed into a chain, naming the chain and
+- `chain-matched`: a request was routed into a chain, naming the chain and
   stage count.
-- `stage-approved` or `stage-rejected` — a stage before the last was decided,
+- `stage-approved` or `stage-rejected`: a stage before the last was decided,
   naming the stage number, the decider, the settings, the message, the stage it
   overruled if any, and the stage it now awaits.
-- `stage-timed-out` — a stage waited longer than the chain's limit and the whole
+- `stage-timed-out`: a stage waited longer than the chain's limit and the whole
   request was declined, with the details listed under
   [Time limit for a stage](#time-limit-for-a-stage).
 - The final stage's decision is audited like any other approval or rejection,
@@ -299,11 +299,11 @@ Every chain decision is recorded:
 - A request already part-way through a chain keeps its place. Its earlier
   stages show as decided before the settings were recorded; the audit trail has
   who approved them.
-- `POST /api/approvals/response` refuses a decision on a chained request that
-  has no `message`, with `400`. Scripts that decide chained requests need one.
+- `POST /api/approvals/response` refuses a decision on a chained request which
+  has no `message`, with `400`. Scripts which decide chained requests need one.
   They can also send `stage`, and get `409` when the request has moved on or
   someone else holds the stage.
 - Existing chains have no time limit until you set one. An existing group stage
-  that holds a group's name instead of its ID starts to work.
+  which holds a group's name instead of its ID starts to work.
 - `GET /api/approvals/requests/{requestId}/chain` returns the stages and what
   each approver decided.
