@@ -13,7 +13,7 @@
 
   <rect width="1640" height="700" fill="#FFFFFF"/>
 
-  <text x="820" y="46" text-anchor="middle" font-size="28" font-weight="bold" fill="#132250">Access Approval Tool for Omnissa — Architecture</text>
+  <text x="820" y="46" text-anchor="middle" font-size="28" font-weight="bold" fill="#132250">Access Approval Tool for Omnissa: Architecture</text>
 
   <!-- ============ inbound row ============ -->
 
@@ -48,7 +48,7 @@
   <!-- ============ the tool ============ -->
   <rect x="1160" y="68" width="440" height="262" rx="14" fill="#132250"/>
   <text x="1380" y="103" text-anchor="middle" font-size="20" font-weight="bold" fill="#FFFFFF">Access Approval Tool</text>
-  <text x="1380" y="127" text-anchor="middle" font-size="12.5" fill="#A9BCE4">Docker container — Spring Boot + React</text>
+  <text x="1380" y="127" text-anchor="middle" font-size="12.5" fill="#A9BCE4">Docker container: Spring Boot + React</text>
 
   <rect x="1185" y="143" width="195" height="40" rx="8" fill="#22376E"/>
   <text x="1282" y="168" text-anchor="middle" font-size="13.5" fill="#FFFFFF">Live Queue (SSE)</text>
@@ -67,7 +67,7 @@
 
   <!-- ============ decision return to the tenant ============ -->
   <path d="M1160,300 H520 V274" stroke="#2E8B57" stroke-width="2.2" fill="none" marker-end="url(#aGreen)"/>
-  <text x="820" y="291" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#226E45">decision PUT — tenant API (service client, outbound only)</text>
+  <text x="820" y="291" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#226E45">decision PUT to the tenant API (service client, outbound only)</text>
 
   <!-- ============ administrator ============ -->
   <rect x="790" y="440" width="300" height="118" rx="10" fill="#EAF1FB" stroke="#7C9FD0" stroke-width="1.6"/>
@@ -108,5 +108,5 @@
   <text x="76" y="510" font-size="12" fill="#7A2020">(rate-limited; Basic auth required once a tenant is configured)</text>
   <text x="66" y="536" font-size="12" fill="#7A2020">• Admin UI may remain LAN-only; decisions travel</text>
   <text x="76" y="554" font-size="12" fill="#7A2020">outbound to the tenant API</text>
-  <text x="66" y="580" font-size="12" fill="#7A2020">• Testing and demonstration use only — never production</text>
+  <text x="66" y="580" font-size="12" fill="#7A2020">• Testing and demonstration use only, never production</text>
 </svg>

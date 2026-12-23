@@ -66,21 +66,21 @@ const headline = [
 // ---- problem / solution ----
 const colText = (t) => para([run(t, { size: 19, color: BODY })], { line: 264 });
 const columns = table([new TableRow({ children: [
-  cell([kicker('THE PROBLEM', AMBER), colText('Omnissa Access can require license approval before a user gets an app — but every request still needs a person to notice it, open the console, and decide. Approvers travel, sleep, and go OOO. Requests wait.')], { w: 5200, padX: 0 }),
+  cell([kicker('THE PROBLEM', AMBER), colText('Omnissa Access can require license approval before a user gets an app, but every request still needs a person to notice it, open the console, and decide. Approvers travel, sleep, and go OOO. Requests wait.')], { w: 5200, padX: 0 }),
   cell([], { w: 400 }),
-  cell([kicker('THE SOLUTION', MINT), colText('A self-hosted gateway sits between the request and the decision: it receives the callout, puts it in a live queue, and lets rules — or a person from a phone, Slack, or Teams — approve it in seconds.')], { w: 5200 }),
+  cell([kicker('THE SOLUTION', MINT), colText('A self-hosted gateway sits between the request and the decision: it receives the callout, puts it in a live queue, and lets rules (or a person from a phone, Slack, or Teams) approve it in seconds.')], { w: 5200 }),
 ] })], [5200, 400, 5200]);
 
 // ---- capability cards ----
 const cards = [
   ['Live approval queue', 'Real-time updates via SSE, native Omnissa Access callout integration, and a connectivity status tile.'],
-  ['Approve from chat', 'Slack messages and Teams Adaptive Cards with deep-link decision buttons — approver signs in, so roles still apply.'],
-  ['Time-bound access', 'JIT grants that auto-expire, plus on-demand revoke, reversible block, and permanent vs. temporary decline.'],
+  ['Approve from chat', 'Slack messages and Teams Adaptive Cards with deep-link decision buttons. Approver signs in, so roles still apply.'],
+  ['Time-bound access', 'Auto-expiring JIT grants, plus on-demand revoke, reversible block, and permanent vs. temporary decline.'],
   ['Rules & approval chains', 'Auto-approve or auto-expire by app/group wildcard; sequential multi-stage approval by role, group, or person.'],
   ['Full audit trail', 'Records both the acting identity and who access was for, with CSV export for Admins and Auditors.'],
   ['Role-based access', 'Admin, Approver, Viewer, and Auditor roles resolved from Omnissa Access group membership.'],
   ['Claim & escalation', 'Approvers can claim, assign, or release a request; idle requests auto-escalate to the channel or approvers.'],
-  ['Approved updates', 'The Dashboard spots a new release; an admin approves it; the host pins, deploys, and proves it by image digest — rolling back on failure.'],
+  ['Approved updates', 'The Dashboard spots a new release; an admin approves it; the host pins, deploys, and proves it by image digest, rolling back on failure.'],
 ];
 const cardCell = ([title, body]) => cell([
   para([run(title, { font: H, size: 19, bold: true, color: NAVY })], { after: 50 }),
@@ -104,12 +104,12 @@ const stripRow = table([new TableRow({ children: strips.map(stripCell) })], [360
 
 // ---- footer ----
 const footer = para([run(
-  'Independent community project — not an Omnissa product, and not affiliated with, endorsed by, or supported by Omnissa, LLC. ' +
-  'Provided as-is, for testing, lab, and demo use only — not production. MIT License · © 2026 Dean Flaming · v' + VERSION,
+  'Independent community project, not an Omnissa product, and not affiliated with, endorsed by, or supported by Omnissa, LLC. ' +
+  'Provided as-is, for testing, lab, and demo use only, not production. MIT License · © 2026 Dean Flaming · v' + VERSION,
   { size: 13, color: MUTED })], { before: 260, line: 230, border: { top: { style: BorderStyle.SINGLE, size: 6, color: RULE, space: 8 } } });
 
 const doc = new Document({
-  creator: 'Dean Flaming', title: 'Access Approval Tool for Omnissa — Product Brief v' + VERSION,
+  creator: 'Dean Flaming', title: 'Access Approval Tool for Omnissa: Product Brief v' + VERSION,
   styles: { default: { document: { run: { font: B, size: 20 } } } },
   sections: [{
     properties: { page: { size: { width: PAGE_W, height: 15840 }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
@@ -129,7 +129,7 @@ const doc = new Document({
 // ---- the HTML twin: same content, same geometry, for WeasyPrint ----
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const iconUri = 'data:image/png;base64,' + icon.toString('base64');
-const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Access Approval Tool for Omnissa — Product Brief v${VERSION}</title>
+const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Access Approval Tool for Omnissa: Product Brief v${VERSION}</title>
 <style>
   @page { size: Letter; margin: 0.5in; }
   body { font-family: Calibri, Carlito, "Helvetica Neue", Arial, sans-serif; color: #${BODY}; margin: 0; font-size: 10pt; }
@@ -158,12 +158,12 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Access App
 <div class="hdr"><div class="l"><img src="${iconUri}" alt=""><div><div class="t">Access Approval Tool for Omnissa</div><div class="k">PRODUCT BRIEF</div></div></div>
 <div class="r">Self-hosted · MIT License<br>github.com/SquidlyMan/Omnissa-Access-Approvals</div></div>
 <h1>Human approval for Omnissa Access,<br>without waiting on a human being online.</h1>
-<div class="cols"><div><div class="kick amber">THE PROBLEM</div>Omnissa Access can require license approval before a user gets an app — but every request still needs a person to notice it, open the console, and decide. Approvers travel, sleep, and go OOO. Requests wait.</div>
-<div><div class="kick mint">THE SOLUTION</div>A self-hosted gateway sits between the request and the decision: it receives the callout, puts it in a live queue, and lets rules — or a person from a phone, Slack, or Teams — approve it in seconds.</div></div>
+<div class="cols"><div><div class="kick amber">THE PROBLEM</div>Omnissa Access can require license approval before a user gets an app, but every request still needs a person to notice it, open the console, and decide. Approvers travel, sleep, and go OOO. Requests wait.</div>
+<div><div class="kick mint">THE SOLUTION</div>A self-hosted gateway sits between the request and the decision: it receives the callout, puts it in a live queue, and lets rules (or a person from a phone, Slack, or Teams) approve it in seconds.</div></div>
 <div class="kick navy cap">KEY CAPABILITIES</div>
 <div class="grid">${cards.map(([t, b]) => `<div class="card"><div class="ct">${esc(t)}</div><div class="cb">${esc(b)}</div></div>`).join('')}</div>
 <div class="strips">${strips.map(([t, b]) => `<div class="strip"><div class="st">${esc(t)}</div>${esc(b)}</div>`).join('')}</div>
-<div class="foot">Independent community project — not an Omnissa product, and not affiliated with, endorsed by, or supported by Omnissa, LLC. Provided as-is, for testing, lab, and demo use only — not production. MIT License · © 2026 Dean Flaming · v${VERSION}</div>
+<div class="foot">Independent community project, not an Omnissa product, and not affiliated with, endorsed by, or supported by Omnissa, LLC. Provided as-is, for testing, lab, and demo use only, not production. MIT License · © 2026 Dean Flaming · v${VERSION}</div>
 </body></html>`;
 
 fs.mkdirSync('out', { recursive: true });

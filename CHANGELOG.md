@@ -14,14 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about an empty Approver group. All names in the pictures are made up.
 - The blog post describes chains as they work since 1.26.0, and the December
   community update covers 1.26.0.
+- All documents, slides and posts follow one style: plain American English, short
+  sentences and no em-dashes. Wording only, no instruction changed. Older
+  changelog entries stay as they were written.
 - Commands in the PDFs are readable again: `sudo` printed dark blue on the dark
   code box.
 
 ## [1.26.0] - 2026-12-20
 
 Approval chains, reworked: every approver sees and can overrule the earlier
-ones, the final approver decides, and a stage cannot wait for ever. A request
-that matches no chain is decided as before. The suite is 563 tests (33 new).
+ones, the final approver decides, and a stage cannot wait forever. A request
+matching no chain is decided as before. The suite is 563 tests (33 new).
 
 **Upgrading with chains in use.** A rejection before the last stage no longer
 ends a request. Every chain approver has to write a message. Open the Chains page
@@ -34,14 +37,14 @@ their place.
 - **In an approval chain, each approver now overrules the one before, and the
   final approver makes the official decision.** Rejecting at an earlier stage
   used to end the request at once. It now goes to the next approver, and only
-  the last stage's choice is sent to Omnissa Access. A request that matches no
+  the last stage's choice is sent to Omnissa Access. A request matching no
   chain is decided exactly as before.
 - The message box stops at 255 characters for every decision. A longer one was
   sent to Omnissa Access and then failed to save in the tool.
 - **Every approver in a chain must write a message to the requester**, up to
   255 characters. It is sent as each stage is decided, by e-mail and as a Hub
   Notification where the tenant supports it. It shows the stage and whether it
-  was approved or rejected, says that it is not final, and does not name the
+  was approved or rejected, says it is not final, and does not name the
   approver. When neither can be delivered, the approver is told. Outside a
   chain the message stays optional.
 - **Only the owner of a chain stage can submit its decision.** Opening the
@@ -51,7 +54,7 @@ their place.
   ownership stays advisory.
 - **One person cannot decide two stages of the same request**, except an admin.
 - **Reminders are per stage.** Each stage of a chain gets its own, counted from
-  when it started and sent to that stage's approvers. There was one per request,
+  when it started and sent to the stage's approvers. There was one per request,
   sent to every approver and admin.
 - `POST /api/approvals/response` answers `400` for a chained request without a
   `message`. It accepts an optional `stage` and answers `409` when the request
@@ -81,7 +84,7 @@ their place.
   and Admin, not `ROLE_APPROVER` and `ROLE_ADMIN`, and Viewer and Auditor are
   marked as unable to decide on their own. Help and the documents have a worked
   example.
-- `GET /api/chains/{id}/check` returns that check, and
+- `GET /api/chains/{id}/check` returns the same check, and
   `POST /api/approvals/requests/{requestId}/take-over` takes over a stage.
 - `GET /api/approvals/requests/{requestId}/chain` returns the same history.
 - The audit trail records `stage-rejected`, and each stage's settings.
@@ -93,8 +96,8 @@ their place.
   the final approver's dialog started at Permanent.
 - **A group stage holding the group's name now works.** The field only worked
   with the group's ID, and gave no error. Access answered 404, so only admins
-  could decide the stage and nobody was notified. Stages saved that way start to
-  work after the upgrade. When nobody can be found for a stage, admins are
+  could decide the stage and nobody was notified. Stages saved with a name start
+  to work after the upgrade. When nobody can be found for a stage, admins are
   notified instead.
 - **A claim no longer carries over to the next stage of a chain.** Whoever
   claimed stage 1 was still shown as the owner at stage 2 and later. The claim
