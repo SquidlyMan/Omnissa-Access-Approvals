@@ -44,7 +44,7 @@ export default function UserRolesDialog({ account, onClose, onDone }: Props) {
       }
       onDone()
     } catch {
-      setError({ message: 'Request failed — check your connection and try again.', refused: false })
+      setError({ message: 'Request failed. Check your connection and try again.', refused: false })
       setSubmitting(false)
     }
   }
@@ -78,7 +78,7 @@ export default function UserRolesDialog({ account, onClose, onDone }: Props) {
         </div>
 
         <p className="text-xs text-gray-400 mb-4">
-          Roles are additive — the account gets everything its roles allow.
+          Roles are additive: the account gets everything its roles allow.
         </p>
 
         {selected.size === 0 && (
@@ -87,7 +87,7 @@ export default function UserRolesDialog({ account, onClose, onDone }: Props) {
 
         <AccountErrorNotice
           error={error}
-          hint="At least one enabled local admin must remain — local sign-in is the way back in when Omnissa Access is unreachable."
+          hint="At least one enabled local admin must remain. Local sign-in is the way back in when Omnissa Access is unreachable."
         />
 
         <div className="flex justify-end gap-3">

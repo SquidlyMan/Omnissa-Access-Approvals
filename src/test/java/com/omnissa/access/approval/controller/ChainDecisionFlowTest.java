@@ -651,7 +651,7 @@ class ChainDecisionFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].people").value(0))
                 .andExpect(jsonPath("$[0].problem", containsString("Nobody in the group \"Office Managers\" is an Approver")))
-                .andExpect(jsonPath("$[1].problem", containsString("OMNISSA_ROLE_MAP gives that role to no group")));
+                .andExpect(jsonPath("$[1].problem", containsString("OMNISSA_ROLE_MAP gives the role to no group")));
     }
 
     @Test

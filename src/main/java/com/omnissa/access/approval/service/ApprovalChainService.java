@@ -124,7 +124,7 @@ public class ApprovalChainService {
         int current = request.getCurrentStage() != null ? request.getCurrentStage() : 1;
         ApprovalStage stage = stages.stream().filter(s -> s.getStageOrder() == current).findFirst().orElse(null);
         if (stage == null) {
-            return "This request's chain has no stage " + current + " configured — an admin can still "
+            return "This request's chain has no stage " + current + " configured. An admin can still "
                     + "decide it, but the chain needs to be fixed.";
         }
 
@@ -162,7 +162,7 @@ public class ApprovalChainService {
         }
 
         return "Stage " + current + " of this chain has an unrecognized approver type ('"
-                + stage.getApproverType() + "') — an admin needs to fix it.";
+                + stage.getApproverType() + "'). An admin needs to fix it.";
     }
 
     private static boolean hasAuthority(Authentication authentication, String authority) {
@@ -389,7 +389,7 @@ public class ApprovalChainService {
                 : " Until then, only admins and local accounts with the role can decide this stage.";
         List<RoleGroup> groups = groupsGiving(role);
         if (groups.isEmpty()) {
-            return "Nobody is an " + label + " through Omnissa Access, because OMNISSA_ROLE_MAP gives that role to "
+            return "Nobody is an " + label + " through Omnissa Access, because OMNISSA_ROLE_MAP gives the role to "
                     + "no group. Add the ID of an Access group to it on the server." + until;
         }
         for (RoleGroup g : groups) {
@@ -415,7 +415,7 @@ public class ApprovalChainService {
         }
         if ("USER".equalsIgnoreCase(stage.getApproverType())) {
             return stage.getApproverValue() + " was not found among the people mapped to Approver or Admin in "
-                    + "Omnissa Access. A local account with that name can still decide, but gets no notification.";
+                    + "Omnissa Access. A local account with this name can still decide, but gets no notification.";
         }
         String group = stage.getApproverLabel() != null ? stage.getApproverLabel() : stage.getApproverValue();
         return switch (accessGroupService.lookup(stage.getApproverValue()).status()) {

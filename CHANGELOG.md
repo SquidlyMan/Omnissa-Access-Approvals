@@ -10,7 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The in-app Help page is easier to read**: shorter sentences, no em-dashes and
-  American spelling. Settings, paths and message examples are unchanged.
+  American spelling. Settings and paths are unchanged.
+- **The other screens, e-mails, Slack and Teams messages, error messages and
+  audit trail entries follow the same style.** If you match on this text, for
+  example in a syslog filter or a chat workflow, check your rules. A period
+  or a comma now stands where a dash was, as in "Approved by jdoe: Example App
+  (Jane Doe). Permanent access." Event names, JSON field names and server log
+  lines are unchanged. Audit entries already written stay as they are.
 
 ### Fixed
 

@@ -368,7 +368,7 @@ public class WebhookNotifier {
                 : " Nobody has claimed it.";
 
         if ("slack".equals(format) || "teams".equals(format)) {
-            String text = "⏰ Still waiting (" + waited + ") — " + request.getResourceName()
+            String text = "⏰ Still waiting (" + waited + "): " + request.getResourceName()
                     + " for " + requesterLabel(request) + "." + owner
                     + " No decision has been made yet.";
             if ("teams".equals(format)) {
@@ -452,16 +452,16 @@ public class WebhookNotifier {
         if (approved) {
             Integer ttl = request.getAccessTtlMinutes();
             if (ttl == null || ttl <= 0) {
-                return " — permanent access";
+                return ". Permanent access.";
             }
-            return " — " + humanDuration(ttl) + ", then "
+            return ". " + humanDuration(ttl) + ", then "
                     + (Boolean.FALSE.equals(request.getReRequestable())
-                        ? "gone for good (one-time grant)"
-                        : "requestable again");
+                        ? "gone for good (one-time grant)."
+                        : "requestable again.");
         }
         return Boolean.FALSE.equals(request.getReRequestable())
-                ? " — permanent: the user is blocked from re-requesting"
-                : " — temporary: the user may request again";
+                ? ". Permanent: the user is blocked from re-requesting."
+                : ". Temporary: the user may request again.";
     }
 
     Map<String, Object> buildRevokedPayload(CalloutRequest request) {
@@ -471,7 +471,7 @@ public class WebhookNotifier {
                 ? " (" + request.getAccessTtlMinutes() + " min limit)" : "";
         if ("slack".equals(format) || "teams".equals(format)) {
             String text = "Access expired: " + request.getResourceName()
-                    + " — access for " + requesterLabel(request) + " was revoked in Omnissa Access" + ttl
+                    + ". Access for " + requesterLabel(request) + " was revoked in Omnissa Access" + ttl
                     + (Boolean.TRUE.equals(request.getReRequestable())
                         ? "; the app will become requestable again shortly."
                         : "; this was a one-time grant and will not reappear.");
@@ -498,7 +498,7 @@ public class WebhookNotifier {
         String format = resolvedFormat();
         if ("slack".equals(format) || "teams".equals(format)) {
             String text = request.getResourceName() + " is requestable again for "
-                    + requesterLabel(request) + " — the temporary exclusion was lifted.";
+                    + requesterLabel(request) + ". The temporary exclusion was lifted.";
             if ("teams".equals(format)) {
                 return teamsTextMessage(text);
             }
@@ -547,7 +547,7 @@ public class WebhookNotifier {
         if ("slack".equals(format) || "teams".equals(format)) {
             String text = "New access request: " + request.getResourceName()
                     + " requested by " + requesterLabel(request)
-                    + " — approve or reject in the Access Approval Tool.";
+                    + ". Approve or reject in the Access Approval Tool.";
             if ("teams".equals(format)) {
                 return teamsTextMessage(text);
             }
@@ -607,7 +607,7 @@ public class WebhookNotifier {
         Map<String, Object> payload = new LinkedHashMap<>();
         String format = resolvedFormat();
         if ("slack".equals(format) || "teams".equals(format)) {
-            String text = "Decision could not be delivered — request no longer exists in Access: "
+            String text = "Decision could not be delivered, request no longer exists in Access: "
                     + request.getResourceName() + " (" + requesterLabel(request) + ")";
             // Teams needs the card envelope like every other lifecycle message:
             // a Power Automate workflow drops a bare {"text": …} without error.
@@ -621,7 +621,7 @@ public class WebhookNotifier {
             payload.put("resourceName", request.getResourceName());
             payload.put("userId", request.getUserId());
             payload.put("requester", requesterLabel(request));
-            payload.put("detail", "decision could not be delivered — request no longer exists in Omnissa Access");
+            payload.put("detail", "decision could not be delivered: request no longer exists in Omnissa Access");
         }
         return payload;
     }

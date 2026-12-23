@@ -24,7 +24,7 @@ export default function AccountErrorNotice({ error, hint }: Props) {
       role="alert"
       className="mb-3 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2.5 text-sm text-amber-900 space-y-1.5"
     >
-      <p className="font-semibold">Refused — nothing was changed</p>
+      <p className="font-semibold">Refused. Nothing was changed.</p>
       <p>{error.message}</p>
       {hint && <p className="text-xs text-amber-700">{hint}</p>}
     </div>

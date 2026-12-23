@@ -72,7 +72,7 @@ public class UserBootstrapService implements ApplicationRunner {
         String problem = passwordPolicy.validate(adminPassword, adminUsername);
         if (problem != null) {
             throw new IllegalStateException("Refusing to create the bootstrap admin account '" + adminUsername
-                    + "': " + problem + " Set OMNISSA_BOOTSTRAP_ADMIN_PASSWORD to a value that meets the "
+                    + "': " + problem + " Set OMNISSA_BOOTSTRAP_ADMIN_PASSWORD to a value meeting the "
                     + "password rules (docs/configuration.md, Password rules) and start again.");
         }
 

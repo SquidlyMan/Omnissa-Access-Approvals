@@ -66,7 +66,7 @@ public class DelegationService {
         String held = request.getAssignedOwner();
         if (held != null && !held.isBlank() && !held.equalsIgnoreCase(actor)) {
             return new Result(Outcome.ALREADY_HELD,
-                    "This request is already held by " + held + ". Release it first, or simply decide it — "
+                    "This request is already held by " + held + ". Release it first, or simply decide it: "
                             + "a claim never blocks anyone from deciding.", request);
         }
         return apply(request, actor, actor, "request-claimed",

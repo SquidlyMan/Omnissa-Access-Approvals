@@ -53,7 +53,7 @@ public class UserAccountController {
     public ResponseEntity<?> newUser(@RequestBody @Valid CreateUserRequest request) {
         if (userAccountRepository.findByUsername(request.username()) != null) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "A user with that username already exists"));
+                    .body(Map.of("error", "A user with this username already exists"));
         }
 
         String weakness = passwordPolicy.validate(request.password(), request.username());
@@ -115,7 +115,7 @@ public class UserAccountController {
             // lives in Omnissa Access.
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                     "error", "You are signed in with Omnissa Access. "
-                            + "Change that password in your identity provider."));
+                            + "Change your password in your identity provider."));
         }
 
         UserAccount user = userAccountRepository.findByUsername(principal.getUsername());

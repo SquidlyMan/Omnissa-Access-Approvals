@@ -111,7 +111,7 @@ export default function DelegationPanel({ request, onChanged, heldByCaller = fal
       <p className="text-xs text-gray-400 mb-4">
         {request.chainId != null
           ? 'Each stage has one owner at a time, and only the owner can submit its decision. Reviewing the request claims the stage. Anyone who may decide the stage can take it over.'
-          : 'Ownership is advisory. Any approver can decide this request whoever holds it — a claim makes work visible, it never blocks a decision.'}
+          : 'Ownership is advisory. Any approver can decide this request whoever holds it. A claim shows who is working on it and never blocks a decision.'}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -189,7 +189,7 @@ export default function DelegationPanel({ request, onChanged, heldByCaller = fal
           </div>
           <p className="text-xs text-gray-400 mt-2">
             Approvers are resolved live from the Omnissa Access groups mapped to the Approver and
-            Admin roles — there is no separate list to maintain. Assigning does not oblige them:
+            Admin roles. There is no separate list to maintain. Assigning does not oblige them:
             escalation still fires on schedule and an unactioned assignment is released
             automatically.
           </p>

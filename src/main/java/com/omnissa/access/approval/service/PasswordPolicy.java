@@ -130,7 +130,7 @@ public class PasswordPolicy {
             return "Password repeats too few characters. Use a longer, more varied passphrase.";
         }
         if (blocked.contains(lower)) {
-            return "That password is well known and among the first an attacker tries.";
+            return "This password is well known and among the first an attacker tries.";
         }
         if (isSequentialRun(lower)) {
             return "Password is a simple sequence of characters. Use something less predictable.";
@@ -190,7 +190,7 @@ public class PasswordPolicy {
             rules.add("Must contain a symbol");
         }
         if (!requireMixedCase && !requireDigit && !requireSymbol) {
-            rules.add("No uppercase/digit/symbol requirement — a passphrase is fine");
+            rules.add("No uppercase/digit/symbol requirement. A passphrase is fine");
         }
         return rules;
     }

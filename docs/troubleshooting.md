@@ -282,7 +282,7 @@ Two distinct failure modes when a decision is submitted:
 
 - **Transient Access outage** (network error, HTTP 5xx): the request stays
   in Awaiting Review and the review dialog shows a red "Could not reach
-  Omnissa Access — decision not delivered" error. Try again once the tenant
+  Omnissa Access. The decision was not delivered." error. Try again once the tenant
   is reachable; expiry rules also retry on the hourly scheduler.
 - **Request unknown to Access** (HTTP 4xx: the request no longer exists on the
   tenant): the request is marked **Expired** automatically. It moves to the

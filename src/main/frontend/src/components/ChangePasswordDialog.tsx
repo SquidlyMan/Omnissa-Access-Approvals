@@ -56,7 +56,7 @@ export default function ChangePasswordDialog({ account, onClose, onDone }: Props
       }
       onDone()
     } catch {
-      setError({ message: 'Request failed — check your connection and try again.', refused: false })
+      setError({ message: 'Request failed. Check your connection and try again.', refused: false })
       setSubmitting(false)
     }
   }
@@ -80,7 +80,7 @@ export default function ChangePasswordDialog({ account, onClose, onDone }: Props
             <p>
               The existing password stops working immediately. Tell{' '}
               <span className="font-medium">{account.username}</span> the new one over a
-              channel you trust — this tool never emails it.
+              channel you trust. This tool never emails it.
             </p>
             <p className="text-xs text-amber-700">The reset is recorded in the audit trail.</p>
           </div>

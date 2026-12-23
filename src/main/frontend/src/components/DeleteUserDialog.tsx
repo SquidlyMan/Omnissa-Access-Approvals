@@ -36,7 +36,7 @@ export default function DeleteUserDialog({ account, onClose, onDeleted }: Props)
       }
       onDeleted()
     } catch {
-      setError({ message: 'Request failed — check your connection and try again.', refused: false })
+      setError({ message: 'Request failed. Check your connection and try again.', refused: false })
       setSubmitting(false)
     }
   }
@@ -53,7 +53,7 @@ export default function DeleteUserDialog({ account, onClose, onDeleted }: Props)
           <p className="font-medium">This permanently removes the sign-in account from this tool.</p>
           <p>
             It does <span className="font-semibold">not</span> contact Omnissa Access or change any
-            entitlement. If you only want to block sign-in, disable the account instead — that can
+            entitlement. If you only want to block sign-in, disable the account instead. This can
             be undone.
           </p>
         </div>
@@ -100,7 +100,7 @@ export default function DeleteUserDialog({ account, onClose, onDeleted }: Props)
             />
             <AccountErrorNotice
               error={error}
-              hint="At least one enabled local admin must remain — local sign-in is the way back in when Omnissa Access is unreachable."
+              hint="At least one enabled local admin must remain. Local sign-in is the way back in when Omnissa Access is unreachable."
             />
             <div className="flex justify-end gap-3">
               <button

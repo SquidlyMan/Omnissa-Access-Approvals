@@ -102,7 +102,7 @@ export default function UsersPage() {
       setNotice(`Account "${created.username}" created with the Viewer role. Use Edit roles to grant more.`)
       load()
     } catch {
-      setFormError({ message: 'Request failed — check your connection and try again.', refused: false })
+      setFormError({ message: 'Request failed. Check your connection and try again.', refused: false })
     } finally {
       setSubmitting(false)
     }
@@ -112,14 +112,14 @@ export default function UsersPage() {
     <div>
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Local Accounts</h1>
       <p className="text-sm text-gray-500 mb-2 max-w-3xl">
-        Accounts that sign in to this tool directly with a username and password, separate from
-        Omnissa Access identities. Everything here — creation, role changes, resets, deletions —
+        Accounts signing in to this tool directly with a username and password, separate from
+        Omnissa Access identities. Everything here (creation, role changes, resets, deletions)
         is recorded in the Audit trail.
       </p>
       <p className="text-xs text-gray-400 mb-6 max-w-3xl">
         Local sign-in is the way back in when Omnissa Access is unreachable or a group-to-role
-        mapping is wrong, so the server refuses any change that would leave no enabled local
-        admin. New accounts always start as Viewer; raising that is a separate, deliberate step.
+        mapping is wrong, so the server refuses any change which would leave no enabled local
+        admin. New accounts always start as Viewer; raising it is a separate, deliberate step.
       </p>
 
       {error && (
@@ -165,9 +165,9 @@ export default function UsersPage() {
                       )}
                     </td>
                     <td className="px-5 py-3 text-gray-500 whitespace-nowrap">
-                      {`${account.firstName ?? ''} ${account.lastName ?? ''}`.trim() || '—'}
+                      {`${account.firstName ?? ''} ${account.lastName ?? ''}`.trim() || 'None'}
                     </td>
-                    <td className="px-5 py-3 text-gray-500 break-words">{account.email || '—'}</td>
+                    <td className="px-5 py-3 text-gray-500 break-words">{account.email || 'None'}</td>
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap gap-1">
                         {account.roles.length === 0 ? (

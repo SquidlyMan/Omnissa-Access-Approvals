@@ -522,11 +522,11 @@ re-opening and escalation, in a format chosen by `WEBHOOK_FORMAT` (`generic`, `s
 
 Decisions state their **consequence**, not just their direction:
 
-- *permanent access*
+- *Permanent access*
 - *5 minutes, then requestable again*
 - *1 hour, then gone for good (one-time grant)*
-- *temporary: the user may request again*
-- *permanent: the user is blocked from re-requesting*
+- *Temporary: the user may request again*
+- *Permanent: the user is blocked from re-requesting*
 
 The detail is derived from what was **persisted**, so a block which could not
 be applied in Access is never announced as though it took effect. The
