@@ -4,6 +4,7 @@ author: "Dean Flaming"
 date: "December 2026 • Omnissa Access, Workspace ONE, Lab Projects"
 # Second follow-up in the Omnissa Community topic of 2026-09-29:
 # https://community.omnissa.com/forums/topic/73044-approvals-for-omnissa-access-without-the-guesswork/
+# Posted 2026-12-23 as https://community.omnissa.com/forums/topic/73044-approvals-for-omnissa-access-without-the-guesswork/#findComment-320648
 # Covers 1.23.5 to 1.26.0, everything since the October update (blog-update.md),
 # and carries the two corrections drafted in blog-update-correction.md.
 title-page: false
