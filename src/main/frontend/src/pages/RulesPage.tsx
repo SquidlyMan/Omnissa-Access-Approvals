@@ -174,11 +174,11 @@ export default function RulesPage() {
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Auto-Approval Rules</h1>
       <p className="text-sm text-gray-500 mb-2 max-w-3xl">
         Rules automatically approve or reject incoming access requests by application name and
-        group membership, or auto-reject requests that stay pending too long. All rule decisions
+        group membership, or auto-reject requests pending too long. All rule decisions
         are recorded in the Audit trail.
       </p>
       <p className="text-xs text-gray-400 mb-6 max-w-3xl">
-        Rules are evaluated in order — the first enabled rule that matches a request wins. Expiry
+        Rules are evaluated in order. The first enabled rule to match a request wins. Expiry
         rules run independently on an hourly schedule.
       </p>
 
@@ -199,7 +199,7 @@ export default function RulesPage() {
                 <span
                   className={`shrink-0 inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap
                     ${rule.enabled ? 'bg-gray-100 text-gray-600' : 'bg-gray-100 text-gray-400'}`}
-                  title="Rule number — rules are evaluated in ascending order"
+                  title="Rule number: rules are evaluated in ascending order"
                 >
                   #{rule.id}
                 </span>
@@ -408,8 +408,7 @@ export default function RulesPage() {
                     ))}
                   </select>
                   <p className="text-xs text-gray-400 mt-1">
-                    An abandoned claim reads as "handled" to everyone else, which is worse than no
-                    claim at all — so it lapses.
+                    An abandoned claim reads as "handled" to everyone else, so it lapses.
                   </p>
                 </div>
               </div>

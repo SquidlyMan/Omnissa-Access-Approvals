@@ -76,7 +76,7 @@ public class ApprovalsInterfaceImpl implements ApprovalsInterface {
                 calloutRequest.setState("expired");
                 calloutRequest.setResponseDate(new Date());
                 calloutRequest.setResponseMessage(
-                        "Decision could not be delivered — request no longer exists in Omnissa Access");
+                        "Decision could not be delivered: request no longer exists in Omnissa Access");
                 calloutRequest.setDecidedBy(auditService.currentAdmin());
                 repository.save(calloutRequest);
             }

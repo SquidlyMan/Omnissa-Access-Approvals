@@ -33,13 +33,13 @@ public final class RollbackFloor {
     static {
         REOPENED.put(new Semver(1, 19, 9),
                 "the Access OPTIONS probe is exempt from the challenge, so Access never sends "
-                        + "credentials even when they are configured — every callout is refused with 401 "
+                        + "credentials even when they are configured. Every callout is refused with 401 "
                         + "until the tool is upgraded again (a break, not a hole)");
         REOPENED.put(new Semver(1, 19, 5),
-                "callout ingest is unauthenticated — anyone who finds the URL can place a request "
-                        + "that looks real, and approving it grants a real entitlement");
+                "callout ingest is unauthenticated. Anyone who finds the URL can place a request "
+                        + "which looks real, and approving it grants a real entitlement");
         REOPENED.put(new Semver(1, 16, 1),
-                "the Slack approver map returns, and it fails open — removing someone in Access "
+                "the Slack approver map returns, and it fails open: removing someone in Access "
                         + "leaves their chat buttons working");
     }
 

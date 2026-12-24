@@ -157,7 +157,7 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
         setExpired(true)
         setSubmitting(false)
       } else if (outcome === 'unreachable') {
-        setError('Could not reach Omnissa Access — decision not delivered. Try again.')
+        setError('Could not reach Omnissa Access. The decision was not delivered. Try again.')
         setSubmitting(false)
       } else if (data?.requesterNotified === false) {
         setNotNotified(true)
@@ -283,7 +283,7 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
                       'On: when the time expires the user is excluded (access removed and the app '
                       + 'deprovisioned), then after a short hold the exclusion is lifted so the app '
                       + 'returns to a requestable state.\n\n'
-                      + 'Off: one-time access — after expiry the user stays excluded and the app '
+                      + 'Off: one-time access. After expiry the user stays excluded and the app '
                       + 'does not reappear (permanent revoke).'
                     }
                   >
@@ -308,8 +308,8 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
               onChange={e => setDeclineReRequestable(e.target.value === 'temporary')}
               className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-omnissa"
             >
-              <option value="temporary">Temporary — the user may request again</option>
-              <option value="permanent">Permanent — block the user from re-requesting</option>
+              <option value="temporary">Temporary: the user may request again</option>
+              <option value="permanent">Permanent: block the user from re-requesting</option>
             </select>
             <p className="mt-1 text-xs text-gray-400">
               {declineReRequestable
@@ -349,7 +349,7 @@ export default function ApprovalDialog({ requestId, resourceName, chained = fals
 
         {expired && (
           <div className="mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
-            Request no longer exists in Omnissa Access — moved to Deactivated.
+            Request no longer exists in Omnissa Access. It was moved to Deactivated.
           </div>
         )}
         {error && <p className="text-red-600 text-sm mb-3">{error}</p>}

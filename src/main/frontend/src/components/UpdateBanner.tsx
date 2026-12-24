@@ -72,15 +72,15 @@ export default function UpdateBanner({ isAdmin }: { isAdmin: boolean }) {
       <p className={`font-semibold ${tone.head}`}>
         Deployment of {view.pendingTarget} approved
         <span className={`font-normal ${tone.body}`}>
-          {view.pendingPhase === 'applying' ? ' — the host is applying it now'
-            : pendingStale ? ' — nothing has picked it up'
-            : ' — waiting for the host to pick it up'}
+          {view.pendingPhase === 'applying' ? ': the host is applying it now'
+            : pendingStale ? ': nothing has picked it up'
+            : ': waiting for the host to pick it up'}
         </span>
       </p>
       <p className={`text-xs mt-0.5 ${tone.body}`}>
         {view.pendingPhase === 'applying' ? 'Started' : 'Requested'} {view.pendingSince ? formatDate(view.pendingSince) : ''}.{' '}
         {pendingStale
-          ? 'The updater is not running on the host — see the deployment guide. You may choose a version again; the new request replaces this one.'
+          ? 'The updater is not running on the host. See the deployment guide. You may choose a version again; the new request replaces this one.'
           : 'The container will restart; this page will stop responding briefly and come back on the new version.'}
       </p>
     </div>
@@ -111,9 +111,9 @@ export default function UpdateBanner({ isAdmin }: { isAdmin: boolean }) {
       <div className="min-w-0">
         <p className="font-semibold text-red-900">
           {result.outcome === 'rolled-back' ? 'Deployment rolled back'
-            : result.outcome === 'rollback-failed' ? 'Deployment failed — and the rollback did not come back up'
+            : result.outcome === 'rollback-failed' ? 'Deployment failed, and the rollback did not come back up'
             : `Deployment ${result.outcome}`}
-          {result.target && <span className="font-normal text-red-800"> — {result.target}</span>}
+          {result.target && <span className="font-normal text-red-800">: {result.target}</span>}
         </p>
         <p className="text-xs text-red-800 mt-0.5">
           {result.reason ?? 'The host reported no reason.'} · {formatDate(result.at)}
@@ -128,7 +128,7 @@ export default function UpdateBanner({ isAdmin }: { isAdmin: boolean }) {
       )}
     </div>
   ) : result && result.outcome === 'deployed' && result.target === d.runningVersion ? (
-    <p className="-mt-3 mb-4 text-xs text-green-700">Deployed {result.target} {formatDate(result.at)} — digest and version verified by the host.</p>
+    <p className="-mt-3 mb-4 text-xs text-green-700">Deployed {result.target} {formatDate(result.at)}. Digest and version verified by the host.</p>
   ) : null
 
   // Detection is what OMNISSA_UPDATE_CHECK_ENABLED turns off. A pending
@@ -147,7 +147,7 @@ export default function UpdateBanner({ isAdmin }: { isAdmin: boolean }) {
     <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="min-w-0">
         <p className="font-semibold text-amber-900">
-          Update available — {d.newestVersion}
+          Update available: {d.newestVersion}
           <span className="font-normal text-amber-800"> (running {d.runningVersion})</span>
         </p>
         <p className="text-xs text-amber-800 mt-0.5">
@@ -255,7 +255,7 @@ function ApproveDialog({ view, onClose, onApproved }: {
           className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-omnissa">
           {view.knownVersions.map(v => (
             <option key={v} value={v}>
-              {v}{v === d.newestVersion ? ' — newest' : ''}{v === d.runningVersion ? ' — running' : ''}
+              {v}{v === d.newestVersion ? ' (newest)' : ''}{v === d.runningVersion ? ' (running)' : ''}
             </option>
           ))}
         </select>

@@ -121,7 +121,7 @@ public class RuleScheduler {
                         case EXPIRED -> {
                             auditService.recordFor("decision-undeliverable", request,
                                     "Decision by auto-approval-rule #" + rule.getId()
-                                            + " could not be delivered — request no longer exists in Omnissa Access");
+                                            + " could not be delivered: request no longer exists in Omnissa Access");
                             webhookNotifier.notifyExpired(request);
                         }
                         case UNREACHABLE -> logger.warn(
@@ -220,8 +220,8 @@ public class RuleScheduler {
                         }
                         approvalsRepository.save(fresh);
                         String detail = (outcome == RevokeOutcome.REVOKED
-                                ? "JIT access expired — user excluded from the app in Omnissa Access"
-                                : "JIT access expired — user was already excluded in Omnissa Access")
+                                ? "JIT access expired, user excluded from the app in Omnissa Access"
+                                : "JIT access expired, user was already excluded in Omnissa Access")
                                 + (request.getAccessTtlMinutes() != null ? " (TTL " + request.getAccessTtlMinutes() + " min)" : "")
                                 + (reRequestable ? "; app will re-open for request shortly" : "; permanent (not re-requestable)");
                         auditService.recordFor("access-revoked", request, detail);
@@ -281,7 +281,7 @@ public class RuleScheduler {
                     fresh.setRestoredAt(new Date());
                     approvalsRepository.save(fresh);
                     auditService.recordFor("access-reopened", request,
-                            "JIT hold elapsed — exclusion lifted; app is requestable again ("
+                            "JIT hold elapsed, exclusion lifted; app is requestable again ("
                             + ("USER".equals(request.getAssignmentType()) ? "re-provisioned direct user" : "group entitlement reapplies") + ")");
                     webhookNotifier.notifyReopened(fresh);
                     anyRestored = true;

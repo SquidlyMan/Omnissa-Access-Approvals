@@ -444,7 +444,7 @@ public class SecurityConfig {
                 // every 403.
                 .accessDeniedHandler((request, response, denied) ->
                     writeJsonStatus(response, HttpServletResponse.SC_FORBIDDEN,
-                            "You do not have permission to do that"))
+                            "You do not have permission to do this"))
             )
             .headers(headers -> headers
                 .httpStrictTransportSecurity(hsts -> hsts

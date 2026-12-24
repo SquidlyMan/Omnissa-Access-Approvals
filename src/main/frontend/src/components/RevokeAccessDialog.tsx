@@ -34,10 +34,10 @@ export default function RevokeAccessDialog({ requestId, resourceName, permanent,
       if (data.outcome === 'revoked' || data.outcome === 'already_absent') {
         onDone()
       } else if (data.outcome === 'unreachable') {
-        setError('Could not reach Omnissa Access — nothing was changed. Try again.')
+        setError('Could not reach Omnissa Access. Nothing was changed. Try again.')
         setSubmitting(false)
       } else {
-        setError('Could not apply the exclusion — nothing was changed. Check the logs.')
+        setError('Could not apply the exclusion. Nothing was changed. Check the logs.')
         setSubmitting(false)
       }
     } catch (e: unknown) {
@@ -64,7 +64,7 @@ export default function RevokeAccessDialog({ requestId, resourceName, permanent,
           </p>
           {permanent ? (
             <p>
-              The exclusion <span className="font-semibold">stays in place</span> — the app will not
+              The exclusion <span className="font-semibold">stays in place</span>, so the app will not
               reappear for them. You can undo this later from this request in the{' '}
               <span className="font-medium">Deactivated</span> section using{' '}
               <span className="font-medium">Allow re-request</span>.
@@ -79,11 +79,11 @@ export default function RevokeAccessDialog({ requestId, resourceName, permanent,
 
         {!permanent && (
           <div className="mb-4 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5 text-xs text-gray-600 space-y-1.5">
-            <p className="font-medium text-gray-700">Note — access may be re-granted automatically</p>
+            <p className="font-medium text-gray-700">Note: access may be re-granted automatically</p>
             <p>
               If the group assignment's <span className="font-medium">Deployment Type</span> is{' '}
               <span className="font-medium">Automatic</span>, Omnissa Access re-provisions the app as
-              soon as the exclusion is lifted — the user never has to request it.
+              soon as the exclusion is lifted. The user never has to request it.
             </p>
             <p>
               If an <span className="font-medium">Auto-Approval Rule</span> matches, a new request is

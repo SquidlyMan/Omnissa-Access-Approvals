@@ -83,7 +83,7 @@ public class DecisionService {
 
     private Delivery deliver(CalloutRequest request, String requestId, boolean approved, String message,
                              Integer ttlMinutes, Boolean reRequestable, String decider, String chainNote) {
-        String note = (message != null && !message.isBlank()) ? " — " + message : "";
+        String note = (message != null && !message.isBlank()) ? ". Message: " + message : "";
         return deliver(request, requestId, approved, message, ttlMinutes, reRequestable, decider, decider,
                 approved ? "approved" : "rejected",
                 (approved ? "Approved by " : "Rejected by ") + decider + chainNote + note);
@@ -120,7 +120,7 @@ public class DecisionService {
             case EXPIRED -> {
                 auditService.recordFor("decision-undeliverable", request,
                         (approved ? "Approval by " : "Rejection by ") + decider
-                                + " could not be delivered — request no longer exists in Omnissa Access",
+                                + " could not be delivered: request no longer exists in Omnissa Access",
                         decider);
                 webhookNotifier.notifyExpired(request);
                 sseController.publishQueueUpdate("queue-updated");
@@ -249,7 +249,7 @@ public class DecisionService {
                     .append(" of ").append(stageCount).append(" in approval chain \"").append(chain.getName())
                     .append("\" waited longer than its limit of ").append(limit)
                     .append(", since ").append(request.getStageStartedAt().toInstant()).append(". It was waiting for ")
-                    .append(stage != null ? stage.describe() : "a stage that no longer exists")
+                    .append(stage != null ? stage.describe() : "a stage which no longer exists")
                     .append(owner == null || owner.isBlank() ? ", and nobody had claimed it."
                             : ", and was held by " + owner + ".");
             earlier.forEach(s -> detail.append(" Stage ").append(s.getStageNumber()).append(" was ")
@@ -313,15 +313,15 @@ public class DecisionService {
                 fresh.setRevokedAt(new Date());
                 auditService.recordFor("access-blocked", fresh,
                         "Permanently declined by " + decider
-                                + " — user excluded from the app in Omnissa Access; cannot re-request", decider);
+                                + ", user excluded from the app in Omnissa Access; cannot re-request", decider);
             } else {
                 // Don't claim a block that did not happen.
-                note = " (permanent decline requested, but the exclusion could NOT be applied — "
+                note = " (permanent decline requested, but the exclusion could NOT be applied: "
                         + outcome + "; the user can still re-request)";
                 fresh.setReRequestable(true);
                 auditService.recordFor("access-block-failed", fresh,
                         "Permanent decline by " + decider + " could not be enforced (" + outcome
-                                + ") — no exclusion applied", decider);
+                                + "), no exclusion applied", decider);
             }
         }
         approvalsRepository.save(fresh);
@@ -359,9 +359,9 @@ public class DecisionService {
         }
         approvalsRepository.save(request);
         auditService.recordFor("access-revoked", request,
-                "Access revoked by " + actor + " — user excluded in Omnissa Access"
+                "Access revoked by " + actor + ", user excluded in Omnissa Access"
                         + (permanent
-                            ? "; permanent — the app will not reappear until an admin lifts the block"
+                            ? "; permanent, the app will not reappear until an admin lifts the block"
                             : "; the app will return to a requestable state shortly"), actor);
         webhookNotifier.notifyRevoked(request);
         sseController.publishQueueUpdate("queue-updated");
@@ -379,7 +379,7 @@ public class DecisionService {
             request.setRestoredAt(new Date());
             approvalsRepository.save(request);
             auditService.recordFor("access-reopened", request,
-                    "Permanent decline lifted by " + actor + " — the user may request this app again", actor);
+                    "Permanent decline lifted by " + actor + ", the user may request this app again", actor);
             webhookNotifier.notifyReopened(request);
             sseController.publishQueueUpdate("queue-updated");
         }
@@ -434,9 +434,9 @@ public class DecisionService {
         auditService.recordFor(step.isApproved() ? "stage-approved" : "stage-rejected", request,
                 "Stage " + step.getStageNumber() + " of " + step.getStageCount()
                         + (step.isApproved() ? " approved by " : " rejected by ") + decider + overruled
-                        + " (" + step.describeSettings() + ") — " + step.getMessage()
-                        + (owner == null || owner.isBlank() ? "" : " — claim by " + owner + " ended")
-                        + " — now awaiting stage " + next, decider);
+                        + " (" + step.describeSettings() + ")"
+                        + (owner == null || owner.isBlank() ? "" : ", claim by " + owner + " ended")
+                        + ", now awaiting stage " + next + ". Message: " + step.getMessage(), decider);
         sseController.publishQueueUpdate("queue-updated");
         stages.stream().filter(s -> s.getStageOrder() == next).findFirst()
                 .ifPresent(nextStage -> approvalChainService.notifyStageApprovers(

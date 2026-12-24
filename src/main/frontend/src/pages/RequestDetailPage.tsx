@@ -71,7 +71,7 @@ export default function RequestDetailPage() {
           .then(r => (r.ok ? r.json() : null))
         if (fresh) setReq(fresh)
       } else if (data.outcome === 'unreachable') {
-        setUnblockMsg('Could not reach Omnissa Access — the block was not lifted. Try again.')
+        setUnblockMsg('Could not reach Omnissa Access. The block was not lifted. Try again.')
       } else if (data.outcome === 'not_blocked') {
         setUnblockMsg('This request does not carry a block.')
       } else {
@@ -135,7 +135,7 @@ export default function RequestDetailPage() {
       <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100 mb-4">
         <Row label="Requestor">{requestor}</Row>
         <Row label="Email">{email}</Row>
-        <Row label="Device">{req.userDeviceName || '—'}</Row>
+        <Row label="Device">{req.userDeviceName || 'None'}</Row>
         <Row label="Operation">{req.operation}</Row>
         <Row label="Received">{formatDate(req.receivedDate)}</Row>
         {req.responseDate && <Row label="Decided">{formatDate(req.responseDate)}</Row>}
@@ -144,7 +144,7 @@ export default function RequestDetailPage() {
         )}
         {req.accessTtlMinutes != null && (
           <Row label="After expiry">
-            {req.reRequestable ? 'Re-requestable (app re-opens after a short hold)' : 'One-time — permanent revoke'}
+            {req.reRequestable ? 'Re-requestable (app re-opens after a short hold)' : 'One-time (permanent revoke)'}
           </Row>
         )}
         {req.accessExpiresAt && req.state !== 'revoked' && (
@@ -153,8 +153,8 @@ export default function RequestDetailPage() {
         {req.state === 'rejected' && req.reRequestable != null && (
           <Row label="Rejection">
             {req.reRequestable
-              ? 'Temporary — the user may request again'
-              : 'Permanent — user is blocked from re-requesting'}
+              ? 'Temporary: the user may request again'
+              : 'Permanent: user is blocked from re-requesting'}
           </Row>
         )}
         {req.revokedAt && <Row label="Access revoked">{formatDate(req.revokedAt)}</Row>}
@@ -271,7 +271,7 @@ export default function RequestDetailPage() {
       {mayDelete && (
         <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
           <span className="text-xs text-gray-400">
-            Remove this request from the tool. Local only — does not affect Omnissa Access.
+            Remove this request from the tool. Local only: does not affect Omnissa Access.
           </span>
           <button
             onClick={() => setShowDelete(true)}
@@ -345,6 +345,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function formatDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return 'None'
   return new Date(iso).toLocaleString()
 }

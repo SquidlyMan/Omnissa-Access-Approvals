@@ -11,7 +11,7 @@ import type { User } from '../types'
 export type Role = 'ADMIN' | 'APPROVER' | 'VIEWER' | 'AUDITOR'
 
 /** Shown when the server rejects an action with 403. */
-export const FORBIDDEN_MESSAGE = 'You do not have permission to do that.'
+export const FORBIDDEN_MESSAGE = 'You do not have permission to do this.'
 
 /** Shown when an /api/** call answers 401: the session expired or was ended elsewhere. */
 export const SESSION_ENDED_MESSAGE = 'Your session has ended. Sign in again.'

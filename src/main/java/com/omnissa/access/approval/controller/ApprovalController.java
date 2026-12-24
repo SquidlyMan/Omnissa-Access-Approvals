@@ -213,7 +213,7 @@ public class ApprovalController {
 
         String admin = auditService.currentAdmin();
         String detail = "Local request record permanently deleted by " + admin
-                + " — does NOT affect Omnissa Access. [state=" + request.getState()
+                + ". Does NOT affect Omnissa Access. [state=" + request.getState()
                 + ", operation=" + request.getOperation()
                 + ", userId=" + request.getUserId()
                 + ", received=" + isoDate(request.getReceivedDate())
@@ -359,7 +359,7 @@ public class ApprovalController {
             logger.info("Approval chain #{} ('{}') matched requestId={} — stage 1 of {}",
                     chain.getId(), chain.getName(), calloutRequest.getRequestId(), stages.size());
             auditService.recordFor("chain-matched", calloutRequest,
-                    "Routed to approval chain \"" + chain.getName() + "\" — stage 1 of " + stages.size());
+                    "Routed to approval chain \"" + chain.getName() + "\", stage 1 of " + stages.size());
             approvalChainService.notifyStageApprovers(calloutRequest, chain.getId(), stages.get(0));
             return true;
         } catch (Exception e) {
@@ -461,7 +461,7 @@ public class ApprovalController {
                 case EXPIRED -> {
                     auditService.recordFor("decision-undeliverable", calloutRequest,
                             "Decision by auto-approval-rule #" + rule.getId()
-                                    + " could not be delivered — request no longer exists in Omnissa Access");
+                                    + " could not be delivered: request no longer exists in Omnissa Access");
                     webhookNotifier.notifyExpired(calloutRequest);
                     sseController.publishQueueUpdate("queue-updated");
                 }

@@ -54,7 +54,7 @@ function auditRequester(ev: AuditEvent): string {
   if (ev.requesterName) parts.push(ev.requesterName)
   if (ev.requesterEmail && ev.requesterEmail !== ev.requesterName) parts.push(`(${ev.requesterEmail})`)
   if (ev.requesterId) parts.push(parts.length ? `· ${ev.requesterId}` : ev.requesterId)
-  return parts.length ? parts.join(' ') : '—'
+  return parts.length ? parts.join(' ') : 'None'
 }
 
 function AuditActionBadge({ action }: { action: AuditAction }) {
@@ -153,7 +153,7 @@ export default function QueuePage() {
         setPullMsg(
           data.pulled > 0
             ? `Pulled ${data.pulled} new request${data.pulled === 1 ? '' : 's'} from Omnissa Access.`
-            : `No new requests — the queue is in sync (${data.total} pending in Access).`,
+            : `No new requests. The queue is in sync (${data.total} pending in Access).`,
         )
         load()
       }
@@ -198,7 +198,7 @@ export default function QueuePage() {
           className="mb-4 cursor-pointer rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-800 font-medium flex items-center gap-2"
         >
           <span className="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-          New requests arrived — click to refresh
+          New requests arrived. Click to refresh
         </div>
       )}
 
@@ -358,8 +358,8 @@ export default function QueuePage() {
                     {req.state === 'pending' && req.assignedOwner && (
                       <span
                         title={req.chainId != null
-                          ? 'Holds this stage — anyone who may decide it can take it over'
-                          : 'Advisory only — any approver can still decide this request'}
+                          ? 'Holds this stage. Anyone who may decide it can take it over'
+                          : 'Advisory only. Any approver can still decide this request'}
                         className="inline-block rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-xs font-medium"
                       >
                         {ownerLabel(req.assignedOwner)}
@@ -375,7 +375,7 @@ export default function QueuePage() {
                     )}
                     {req.state === 'pending' && (req.escalationStage ?? 0) >= 1 && (
                       <span
-                        title="Escalated — the chat channel and approvers have been notified"
+                        title="Escalated: the chat channel and approvers have been notified"
                         className="inline-block rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium"
                       >
                         ⏰ Escalated

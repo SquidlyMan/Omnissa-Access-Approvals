@@ -23,7 +23,7 @@ export const PASSWORD_RULE = `At least ${MIN_PASSWORD_LENGTH} characters.`
  * rules stay server-side and arrive as a 400 carrying their own explanation.
  */
 export const PASSWORD_GUIDANCE =
-  'A passphrase of a few unrelated words is ideal — there is no uppercase, digit or symbol '
+  'A passphrase of a few unrelated words is ideal. There is no uppercase, digit or symbol '
   + 'requirement. It must not repeat one character, contain the username, or be a well-known password.'
 
 /** The roles PUT /api/users/{id}/roles accepts, in descending privilege order. */
@@ -85,7 +85,7 @@ export async function readAccountError(res: Response): Promise<AccountError> {
     // A supplied value is wrong rather than disallowed — e.g. an incorrect
     // current password. Distinct from 403 so the user is not told they lack
     // permission to change their own credential.
-    return { message: serverMessage || 'That value was not accepted.', refused: false }
+    return { message: serverMessage || 'The value was not accepted.', refused: false }
   }
   if (res.status === 403) {
     return { message: serverMessage || FORBIDDEN_MESSAGE, refused: false }

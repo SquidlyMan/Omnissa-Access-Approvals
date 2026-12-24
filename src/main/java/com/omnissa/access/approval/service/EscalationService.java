@@ -187,7 +187,7 @@ public class EscalationService {
             case FAILED -> "chat channel notification FAILED";
         };
         auditService.recordFor("request-escalated", request,
-                "Escalated manually by " + actor + " before the timer elapsed — pending "
+                "Escalated manually by " + actor + " before the timer elapsed, pending "
                         + WebhookNotifier.humanDuration(pendingMinutes) + "; " + reach + "; "
                         + (notified > 0 ? notified + " approver(s) notified in Omnissa Hub"
                                         : "no approvers resolved to notify"),
@@ -216,7 +216,7 @@ public class EscalationService {
         String people = notified > 0
                 ? notified + " approver(s) notified in Omnissa Hub"
                 : "no approvers resolved to notify";
-        return "Escalated by rule #" + rule.getId() + " — pending "
+        return "Escalated by rule #" + rule.getId() + ", pending "
                 + WebhookNotifier.humanDuration(pendingMinutes) + "; " + reach + "; " + people;
     }
 

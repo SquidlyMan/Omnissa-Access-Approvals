@@ -538,17 +538,17 @@ The three formats:
   `https://hooks.slack.com/services/T…/B…/…`). New request:
 
   ```json
-  {"text":"New access request: Example App (SAML) requested by user 123456 — approve or reject in the Access Approval Tool."}
+  {"text":"New access request: Example App (SAML) requested by user 123456. Approve or reject in the Access Approval Tool."}
   ```
 
   Decisions, by an Admin or Approver and by an auto-rule:
 
   ```json
-  {"text":"Approved by approver1: Example App (SAML) (user 123456) — permanent access"}
+  {"text":"Approved by approver1: Example App (SAML) (user 123456). Permanent access."}
   ```
 
   ```json
-  {"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456) — temporary: the user may request again"}
+  {"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456). Temporary: the user may request again."}
   ```
 
 - **`teams`:** the same text, wrapped in an Adaptive Card message envelope: a

@@ -48,7 +48,7 @@ function StageTip({ type, role }: { type: ApproverType; role?: string }) {
     return (
       <InfoTip label="About Access group stages">
         <p>Any member of this Omnissa Access group can decide the stage, if they are also an Approver or Admin in this tool.</p>
-        <p>Being in the group does not make someone an Approver. That comes from the Access group your server maps to the Approver role.</p>
+        <p>Being in the group does not make someone an Approver. The role comes from the Access group your server maps to it.</p>
       </InfoTip>
     )
   }
@@ -68,9 +68,9 @@ function StageTip({ type, role }: { type: ApproverType; role?: string }) {
         : <p>Anyone with the {label} role in this tool can decide the stage{label === 'Admin' ? '' : ', and so can any admin'}.</p>}
       <p>
         The role comes from an Omnissa Access group. Your server links the two in OMNISSA_ROLE_MAP. To give someone
-        the role, add them to that group in Omnissa Access. They get it the next time they sign in.
+        the role, add them to the group in Omnissa Access. They get it the next time they sign in.
       </p>
-      <p>If that group is empty, nobody has the role.</p>
+      <p>If the group is empty, nobody has the role.</p>
     </InfoTip>
   )
 }
@@ -340,7 +340,7 @@ export default function ChainsPage() {
     <div>
       <h1 className="text-2xl font-semibold text-gray-900 mb-2">Approval Chains</h1>
       <p className="text-sm text-gray-500 mb-2 max-w-3xl">
-        A request that matches a chain's app name or group goes through every stage in order.
+        A request matching a chain's app name or group goes through every stage in order.
         Each approver sees what the earlier ones chose and can overrule it. The last stage is the
         final approver, whose choice is the official decision sent to Omnissa Access.
       </p>
@@ -348,7 +348,7 @@ export default function ChainsPage() {
         Rejecting at an earlier stage does not end the request; it goes to the next approver.
         Every approver in a chain must write a message, which is sent to the requester as each
         stage is decided. Each stage has one owner at a time, and only the owner submits its decision.
-        One person cannot decide two stages of the same request, except an admin. A matched request is exempt from Auto-Approval Rules — a chain exists specifically to
+        One person cannot decide two stages of the same request, except an admin. A matched request is exempt from Auto-Approval Rules, because a chain exists to
         require sequential human judgment. Each stage requires anyone holding a role, anyone in a
         specific Access group, or one named person; a stage nobody can satisfy makes the chain
         unusable, so a chain with no stages is never matched.
@@ -426,7 +426,7 @@ export default function ChainsPage() {
                         {stagesError && <p className="text-sm text-red-600 py-2">{stagesError}</p>}
                         {draftStages.length === 0 ? (
                           <p className="text-sm text-gray-400 py-4">
-                            No stages yet — this chain will never be matched until it has at least one.
+                            No stages yet. This chain will never be matched until it has at least one.
                           </p>
                         ) : (
                           <ol className="py-3 space-y-2">
@@ -499,7 +499,7 @@ export default function ChainsPage() {
                             onChange={m => changeLimit(chain, m)}
                           />
                           <p className="mt-1 text-xs text-gray-400">
-                            Each stage gets the full time, claimed or not. A change applies at once, so requests that have
+                            Each stage gets the full time, claimed or not. A change applies at once, so requests which have
                             already waited longer are declined within minutes.
                           </p>
                         </div>

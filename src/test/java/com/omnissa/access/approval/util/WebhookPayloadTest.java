@@ -246,29 +246,29 @@ class WebhookPayloadTest {
     void approvedPermanentlyIsSpelledOut() {
         String text = (String) notifier("slack")
                 .buildDecisionPayload(decided(null, null), true, "dean", null).get("text");
-        assertThat(text).contains("Approved by dean").contains("permanent access");
+        assertThat(text).contains("Approved by dean").endsWith(". Permanent access.");
     }
 
     @Test
     void approvedWithTtlStatesDurationAndWhatFollows() {
         String reRequestable = (String) notifier("slack")
                 .buildDecisionPayload(decided(5, true), true, "dean", null).get("text");
-        assertThat(reRequestable).contains("5 minutes").contains("requestable again");
+        assertThat(reRequestable).endsWith(". 5 minutes, then requestable again.");
 
         String oneTime = (String) notifier("slack")
                 .buildDecisionPayload(decided(60, false), true, "dean", null).get("text");
-        assertThat(oneTime).contains("1 hour").contains("one-time");
+        assertThat(oneTime).endsWith(". 1 hour, then gone for good (one-time grant).");
     }
 
     @Test
     void rejectionDistinguishesTemporaryFromBlocking() {
         String temporary = (String) notifier("slack")
                 .buildDecisionPayload(decided(null, true), false, "dean", null).get("text");
-        assertThat(temporary).contains("temporary").contains("may request again");
+        assertThat(temporary).endsWith(". Temporary: the user may request again.");
 
         String permanent = (String) notifier("slack")
                 .buildDecisionPayload(decided(null, false), false, "dean", null).get("text");
-        assertThat(permanent).contains("permanent").contains("blocked from re-requesting");
+        assertThat(permanent).endsWith(". Permanent: the user is blocked from re-requesting.");
     }
 
     @Test

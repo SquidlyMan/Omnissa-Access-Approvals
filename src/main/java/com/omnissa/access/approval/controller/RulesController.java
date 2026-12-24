@@ -96,7 +96,7 @@ public class RulesController {
             if (rule.getEscalateAfterMinutes() >= expiryMinutes) {
                 return "escalateAfterMinutes (" + rule.getEscalateAfterMinutes()
                         + ") must be less than expiryDays (" + rule.getExpiryDays() + " days = "
-                        + expiryMinutes + " minutes) — otherwise the request is auto-rejected "
+                        + expiryMinutes + " minutes). Otherwise the request is auto-rejected "
                         + "before the escalation could ever fire";
             }
         }

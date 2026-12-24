@@ -61,7 +61,7 @@ is given in brackets.
   removed an internet-facing unauthenticated endpoint, its signing secret, its
   replay window, and the list itself [1.16.1]
 - **Decisions state their consequence, not their direction:** *"5 minutes,
-  then requestable again"*, *"permanent: the user is blocked from
+  then requestable again"*, *"Permanent: the user is blocked from
   re-requesting"* [1.16.1]
 - **Lifecycle notifications:** the channel learns when a timed grant expires
   and when the app becomes requestable again [1.6.0]

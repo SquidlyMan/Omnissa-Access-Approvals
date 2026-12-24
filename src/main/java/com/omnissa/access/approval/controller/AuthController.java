@@ -80,7 +80,7 @@ public class AuthController {
 
         if (oidcUser == null) {
             body.put("loginType", localUser != null ? "local" : "unknown");
-            body.put("note", "Not an OIDC session — no identity-provider claims to show. "
+            body.put("note", "Not an OIDC session, so there are no identity provider claims to show. "
                     + "Sign in with Omnissa Access to inspect group claims.");
             body.put("authorities", authoritiesOf(authentication));
             return ResponseEntity.ok(body);

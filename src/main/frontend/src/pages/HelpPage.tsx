@@ -813,9 +813,9 @@ export default function HelpPage() {
             Example <Code>slack</Code> payloads for a new request, a decision by a person and an
             auto-rule decision. Teams receives the same text inside an Adaptive Card message.
           </p>
-          <CodeBlock>{'{"text":"New access request: Example App (SAML) requested by user 123456 — approve or reject in the Access Approval Tool."}'}</CodeBlock>
-          <CodeBlock>{'{"text":"Approved by approver1: Example App (SAML) (user 123456) — permanent access"}'}</CodeBlock>
-          <CodeBlock>{'{"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456) — temporary: the user may request again"}'}</CodeBlock>
+          <CodeBlock>{'{"text":"New access request: Example App (SAML) requested by user 123456. Approve or reject in the Access Approval Tool."}'}</CodeBlock>
+          <CodeBlock>{'{"text":"Approved by approver1: Example App (SAML) (user 123456). Permanent access."}'}</CodeBlock>
+          <CodeBlock>{'{"text":"Auto-Rejected by rule #5: Example App (SAML) (user 123456). Temporary: the user may request again."}'}</CodeBlock>
           <p>
             Configuration changes are made in the env file (or container key values) and require a
             container recreate to apply. Delivery failures never block request ingestion or

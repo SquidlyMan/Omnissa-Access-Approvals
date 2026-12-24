@@ -33,7 +33,7 @@ export default function UserEnabledDialog({ account, enable, onClose, onDone }: 
       }
       onDone()
     } catch {
-      setError({ message: 'Request failed — check your connection and try again.', refused: false })
+      setError({ message: 'Request failed. Check your connection and try again.', refused: false })
       setSubmitting(false)
     }
   }
@@ -58,7 +58,7 @@ export default function UserEnabledDialog({ account, enable, onClose, onDone }: 
           ) : (
             <>
               <p>
-                The account can no longer sign in. Nothing is deleted — its roles and history
+                The account can no longer sign in. Nothing is deleted. Its roles and history
                 stay, and you can enable it again here.
               </p>
               <p className="text-xs text-red-600">
@@ -70,7 +70,7 @@ export default function UserEnabledDialog({ account, enable, onClose, onDone }: 
 
         <AccountErrorNotice
           error={error}
-          hint="At least one enabled local admin must remain — local sign-in is the way back in when Omnissa Access is unreachable."
+          hint="At least one enabled local admin must remain. Local sign-in is the way back in when Omnissa Access is unreachable."
         />
 
         <div className="flex justify-end gap-3">

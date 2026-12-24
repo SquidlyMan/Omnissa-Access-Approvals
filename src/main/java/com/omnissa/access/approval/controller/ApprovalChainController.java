@@ -102,7 +102,7 @@ public class ApprovalChainController {
         }
         if (stages == null || stages.isEmpty()) {
             return ResponseEntity.badRequest().body(Collections.singletonMap("error",
-                    "A chain needs at least one stage — an empty chain is never routed to (see matchChain)."));
+                    "A chain needs at least one stage. A chain with no stages never receives a request."));
         }
         for (ApprovalStage stage : stages) {
             String error = validateStage(stage);
@@ -156,7 +156,7 @@ public class ApprovalChainController {
                 yield null;
             }
             case NOT_FOUND -> "Omnissa Access has no group called \"" + typed + "\". Nothing was saved. Enter the "
-                    + "name of a group that exists in Omnissa Access, exactly as it is written there, or its ID.";
+                    + "name of an existing Omnissa Access group, exactly as it is written there, or its ID.";
             case AMBIGUOUS -> "Omnissa Access has more than one group called \"" + typed + "\". Nothing was saved. "
                     + "Enter the group's ID instead.";
             case UNREACHABLE -> null;
@@ -175,7 +175,7 @@ public class ApprovalChainController {
         }
         boolean hasCriteria = notBlank(chain.getAppPattern()) || notBlank(chain.getGroupName());
         if (!hasCriteria) {
-            return "chain must set at least one of appPattern/groupName — a chain with neither "
+            return "chain must set at least one of appPattern/groupName. A chain with neither "
                     + "matches nothing (same as an empty MATCH auto-rule), so it would never route anything";
         }
         return null;

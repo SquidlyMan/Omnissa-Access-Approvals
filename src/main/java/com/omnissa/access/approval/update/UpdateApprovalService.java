@@ -151,14 +151,14 @@ public class UpdateApprovalService {
 
         if (!Files.isDirectory(controlDir)) {
             throw new NotDeployable("The control directory " + controlDir + " is not mounted, so the host-side "
-                    + "updater cannot see approvals. Add the mount to the compose file — see the deployment "
-                    + "guide — and restart.");
+                    + "updater cannot see approvals. Add the mount to the compose file (see the deployment "
+                    + "guide) and restart.");
         }
 
         // 1. The trail, committed. If this throws, nothing below happens.
         audit.recordOrThrow(AUDIT_ACTION, "update", wanted.toString(),
                 "Approved deployment of " + wanted + " (running " + previous + ")"
-                        + (RollbackFloor.isBelowFloor(wanted) ? " — rollback below the floor, confirmed by typing" : ""),
+                        + (RollbackFloor.isBelowFloor(wanted) ? ", rollback below the floor, confirmed by typing" : ""),
                 actor);
 
         // 2. The request the host acts on. Written to a uniquely named sibling
@@ -243,7 +243,7 @@ public class UpdateApprovalService {
         }
         UpdateResult r = current.get();
         audit.record(AUDIT_ACTION_DISMISSED, "update", r.target() != null ? r.target() : "?",
-                "Dismissed the host's verdict: " + r.outcome() + (r.reason() != null ? " — " + r.reason() : ""), actor);
+                "Dismissed the host's verdict: " + r.outcome() + (r.reason() != null ? ". Reason: " + r.reason() : ""), actor);
         return true;
     }
 }
