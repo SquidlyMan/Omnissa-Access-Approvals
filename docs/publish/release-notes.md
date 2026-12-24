@@ -1,6 +1,6 @@
 ---
 title: "Access Approval Tool for Omnissa"
-subtitle: "Release Notes: v1.26.0 and complete version history"
+subtitle: "Release Notes: v1.26.1 and complete version history"
 author: "Dean Flaming (SquidlyMan)"
 date: "MIT License"
 ---
@@ -60,6 +60,7 @@ published.
 
 | Version | Theme | First shipped in |
 |---|---|---|
+| **1.26.1** | Wording: plain American English on every screen and in every e-mail, chat message, error and new audit entry; Help corrected on who can decide a chain stage | `v1.26.1` |
 | **1.26.0** | Approval chains reworked: each approver sees and can overrule the last, the final approver decides, every approver writes to the requester, one owner per stage, a time limit per stage, Access groups by name | `v1.26.0` |
 | **1.25.3** | Security and fixes: Tomcat 11.0.30 and Spring Boot 4.2.1; a Dashboard upgrade survives a `git reset` on a ZimaCube; a wrong password says so; springdoc 3.3.0, React Router 7.18.8 | `v1.25.3` |
 | **1.25.2** | Security and fixes: the callout check counts a tenant saved in the application (upgrade note); `restore.sh` and `backup.sh --quiesce` stop the real container; Teams gets the expiry card; the bundled Compose files pass all of `.env` | `v1.25.2` |
@@ -114,10 +115,32 @@ published.
 | **1.1.0** | Decision webhooks, named attribution | `v1.5.6` |
 | **1.0.0** | Initial public release | `v1.0.0` |
 
-Published images are tagged with the bare version, such as `1.26.0`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
+Published images are tagged with the bare version, such as `1.26.1`, not with the git tag's `v` prefix. The package page lists every tag. The moving `latest` tag has pointed at the newest release since 1.23.1. Moving `major.minor` tags stopped with `1.22`, which 1.22.0 published. The updater pins the immutable full version.
 
 For everything added since v1.2 grouped by capability rather than by release,
 see the companion **Feature Summary** document.
+
+---
+
+# What's New in Access Approval Tool v1.26.1
+
+A wording release. Decisions, settings and dependencies are unchanged. The
+suite is 563 tests.
+
+> **Upgrade note: if you match on message text.** A syslog filter or a chat
+> workflow looking for the old wording needs a check. A period or a comma now
+> stands where a dash was, as in "Approved by jdoe: Example App (Jane Doe).
+> Permanent access." Event names, JSON field names and server log lines are
+> unchanged. Audit entries already written stay as they are.
+
+- **Every screen reads more easily**, the Help page included: shorter sentences,
+  no em-dashes and American spelling. An empty field says "None" instead of
+  showing a dash.
+- **E-mails, Slack and Teams messages, error messages and new audit trail
+  entries** follow the same style.
+- **Fixed:** Help described ownership as advisory everywhere. On an approval
+  chain only the owner of the stage can submit its decision, and Help now says
+  so.
 
 ---
 
@@ -2114,7 +2137,7 @@ Not applicable. Initial release.
 
 # Current Known Limitations
 
-These apply to v1.26.0 and are design boundaries rather than defects.
+These apply to v1.26.1 and are design boundaries rather than defects.
 
 - **Single tenant:** one Omnissa Access tenant per deployment.
 - **Embedded file database:** right for proof-of-concept scale; no clustering

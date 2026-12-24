@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.1] - 2026-12-24
+
+A wording release: plain American English on every screen and in every message.
+Decisions, settings and dependencies are unchanged, and there is nothing to do
+on upgrade unless you match on message text. The suite is 563 tests.
+
 ### Changed
 
 - **The in-app Help page is easier to read**: shorter sentences, no em-dashes and
@@ -30,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about an empty Approver group. All names in the pictures are made up.
 - The blog post describes chains as they work since 1.26.0, and the December
   community update covers 1.26.0.
+- The December community update is
+  [on the Omnissa Community forums](https://community.omnissa.com/forums/topic/73044-approvals-for-omnissa-access-without-the-guesswork/#findComment-320648).
 - All documents, slides and posts follow one style: plain American English, short
   sentences and no em-dashes. Wording only, no instruction changed. Older
   changelog entries stay as they were written.
