@@ -230,7 +230,7 @@ the request table. Both are on the Audit tab; both are restricted (see 2.4).
 
 ![](assets/audit-trail.png)
 
-*Figure 9: the Audit tab. Note the separate ADMIN and REQUESTED FOR columns,
+*Figure 9: the Audit tab. Note the separate ACTOR and REQUESTED FOR columns,
 `system` as the actor for rule and sweep decisions, and messages stating the
 consequence rather than the direction.*
 
@@ -478,13 +478,14 @@ signs in, and the ordinary role rules apply.
 
 ![](assets/chat-slack.png)
 
-*Figure 20: Slack. New requests carry the three buttons; lifecycle events
+*Figure 20: a new request in Slack, with its three buttons. Lifecycle events
 (auto-approval, decisions, expiry, exclusions lifting) post as follow-up
 messages stating the consequence.*
 
 ![](assets/chat-teams.png)
 
-*Figure 21: the same flow in Microsoft Teams via a Power Automate workflow.*
+*Figure 21: the same request in Microsoft Teams, sent through a Power Automate
+workflow.*
 
 **Why deep links rather than deciding in chat.** A Slack interaction callback
 arrives at an endpoint where no signed-in user exists. The signature proves
@@ -737,8 +738,8 @@ section, and each section offers a back-to-top link.*
 ### 2.19 Updates
 
 The tool watches its own container registry for newer releases and shows the
-result on the Dashboard: *Update available* with the version (1.22.1, running
-1.21.1), or *You're up to date* with when it last checked. The check runs
+result on the Dashboard: *Update available* with the version (1.26.1, running
+1.26.0), or *You're up to date* with when it last checked. The check runs
 daily on its own scheduler thread, so a slow registry can never delay the
 sweep revoking expired access. It compares versions numerically, and fails
 soft: a registry outage shows as *last check failed* with the previous answer

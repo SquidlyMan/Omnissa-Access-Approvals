@@ -156,6 +156,7 @@ tmp = path + ".tmp"
 stamped = 0
 captions = 0
 disclaimers = 0
+code_runs = 0
 prev_had_image = False
 in_block = False
 
@@ -300,6 +301,28 @@ def restyle(para):
     return out
 
 
+def code_block(para):
+    """Light text on the dark code panel.
+
+    Pandoc gives every word of a code block a character style based on
+    VerbatimChar, whose dark blue is meant for code inside a sentence. On the
+    dark panel of a code block it cannot be read. Comments keep their color.
+    """
+    global code_runs
+    if style_of(para) != "SourceCode":
+        return para
+
+    def run(m):
+        global code_runs
+        r = m.group(0)
+        if "<w:t" not in r or "CommentTok" in r or "</w:rPr>" not in r:
+            return r
+        code_runs += 1
+        return r.replace("</w:rPr>", '<w:color w:val="D6E2F8"/></w:rPr>', 1)
+
+    return RUN.sub(run, para)
+
+
 with zipfile.ZipFile(path) as zin, \
      zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():
@@ -314,12 +337,12 @@ with zipfile.ZipFile(path) as zin, \
             stamped += hits
             data = new.encode("utf-8")
         elif item.filename == "word/document.xml":
-            data = PARA.sub(lambda m: disclaimer(restyle(m.group(0))),
+            data = PARA.sub(lambda m: code_block(disclaimer(restyle(m.group(0)))),
                             data.decode("utf-8")).encode("utf-8")
         zout.writestr(item, data)
 
 shutil.move(tmp, path)
-print(f"    captions styled: {captions}, disclaimer paragraphs: {disclaimers}")
+print(f"    captions styled: {captions}, disclaimer paragraphs: {disclaimers}, code runs lightened: {code_runs}")
 if not disclaimers:
     # Every one of these documents carries a legal disclaimer. Zero means the
     # rule stopped matching, and an unstyled disclaimer is the one thing here
