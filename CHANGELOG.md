@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **The pictures of the tool show the 1.26.1 wording.** They come from the real
+  web interface with made-up names. The Slack and Teams pictures show only the
+  new-request card.
+- The Audit tab caption names the Actor column. It still said Admin.
+- Commands in the code blocks of the Word files are readable. They were dark
+  blue on a dark blue panel.
+
 ## [1.26.1] - 2026-12-24
 
 A wording release: plain American English on every screen and in every message.

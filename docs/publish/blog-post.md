@@ -88,7 +88,7 @@ a deliberate choice I will come back to.
 
 ![](assets/chat-slack.png)
 
-*Slack. The channel also gets the follow-ups: auto-approvals, expiries, and exclusions lifting.
+*A new request in Slack. The channel also gets the follow-ups: auto-approvals, expiries, and exclusions lifting.
 Each states what actually happened, not just the fact of a change.*
 
 **Roles from your Access groups.** Administrator, Approver, Viewer, Auditor: all
